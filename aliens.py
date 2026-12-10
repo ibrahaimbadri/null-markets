@@ -94,7 +94,7 @@ TZ = {'EST': -5, 'EDT': -4, 'CST': -6, 'CDT': -5, 'MST': -7, 'MDT': -6, 'PST': -
 def fetch_river(f, site='02336300', y0=2023, y1=2024):
     parts = []
     for y in range(y0, y1 + 1):
-        txt = get(f'https://waterservices.usgs.gov/nwis/iv/?sites={site}&parameterCd=00060&startDT={y}-01-01&endDT={y}-12-31'
+        txt = get(f'https://nwis.waterservices.usgs.gov/nwis/iv/?sites={site}&parameterCd=00060&startDT={y}-01-01&endDT={y}-12-31'
                   '&format=rdb').decode()
         x = pd.read_csv(io.StringIO(txt), sep='\t', comment='#').iloc[1:]   # row 1 holds the RDB field formats
         v = next(c for c in x.columns if c.endswith('_00060'))
