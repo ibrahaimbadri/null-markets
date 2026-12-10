@@ -1,0 +1,4 @@
+strategy,variant,role,H1_trades,H1_ret,H1_sharpe,H1_maxdd,H2_trades,H2_ret,H2_sharpe,H2_maxdd,check
+donchian,baseline,baseline,125,4.476471335277877,1.5188327185162533,0.24709384319604277,144,0.8505103672216188,0.8319104595592971,0.2897703270158506,see dna report
+donchian,chop filter: ADX14 > 20,fix,105,3.509181576204499,1.4610934901874,0.21573065087701693,110,0.4735167666684921,0.6056007055588707,0.27296137886808736,CLEAN: no profit where none can exist (honest code - says nothing about an edge)
+donchian,inverted: ADX14 <= 20,control,58,1.095742251637669,1.010984210932729,0.2663010338038365,70,0.412256214185621,0.714269981480351,0.21535656776913115,CLEAN: no profit where none can exist (honest code - says nothing about an edge)

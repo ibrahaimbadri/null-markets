@@ -1,0 +1,15 @@
+market,intended,bars,hurst,ac1,vr16,periodicity,period_bars,kurtosis,max_move,flat,volclust,hurst_raw
+alien: temperature (4h),mean reversion + daily/seasonal cycles,2.192e+04,0.1173,0.3042,0.1652,0.7217,6,-0.1992,3.491,0.03778,-0.31,0.1173
+alien: tides (1h),rigid periodicity,1.754e+04,0.1673,0.87,0.6165,0.8102,12.42,-1.47,1.897,0.03728,0.4893,0.1673
+alien: grid (4h),rigid daily + weekly periodicity,1.74e+04,0.0988,0.3515,0.1784,0.6026,5.998,-0.3752,3.499,0.1052,0.001837,0.0988
+alien: river (1h),flat stretches + violent spikes,1.746e+04,0.5431,0.29,1.999,0.002226,23.91,7831,108,0.8942,0.2909,0.5431
+alien: seismic (1h),fat-tail spikes,8778,,-0.6125,0.09208,0.00269,2.011,2981,59.35,0.9989,0.613,-1.032
+real: BTC 4h (Binance 2019-08 to 2026-11),,1.596e+04,0.4937,-0.02242,0.8965,0.001914,2.906,19.72,18.2,0.1632,0.221,0.4937
+"real: BTC 15m (Binance, 20000 bars to 2026-11)",,2e+04,0.4876,0.001746,0.9227,0.00141,2.09,21.48,18.81,0.1412,0.291,0.4876
+real: SPY daily (Yahoo 2013-22),,2518,0.4434,-0.1275,0.7582,0.01861,2.257,14.5,10.56,0.1462,0.3871,0.4434
+synthetic: random walk,(mean of 3 seeds),1.5e+04,0.5014,0.007513,1.021,0.001758,3.49,-0.01893,4.266,0.08114,-1.528e-05,0.5014
+synthetic: random walk + vol clustering,(mean of 3 seeds),1.5e+04,0.5,0.011,1.022,0.00178,6.7,0.8383,5.366,0.08754,0.09019,0.5
+synthetic: persistence dial H 0.3,(mean of 3 seeds),1.5e+04,0.29,-0.2407,0.3365,0.002364,2.11,0.003987,4.22,0.07889,0.05529,0.29
+synthetic: persistence dial H 0.7,(mean of 3 seeds),1.5e+04,0.6797,0.3126,2.881,0.007566,1843,0.02565,4.15,0.07792,0.09389,0.6797
+synthetic: fat-tail dial df 3,(mean of 3 seeds),1.5e+04,0.5028,0.00336,1.02,0.001782,53.43,187.8,34.35,0.131,-0.001597,0.5028
+synthetic: periodicity dial amp 2,(mean of 3 seeds),1.5e+04,0.4905,0.1194,1.208,0.117,24,-0.05563,4.41,0.08178,0.00925,0.4905

@@ -1,0 +1,10 @@
+# raw downloaded data: never committed (recreate with aliens.py fetch / validate_macro.py --fetch)
+real_cache/
+alien_cache/
+# Python
+__pycache__/
+*.py[cod]
+# generated packs, bundles and self-test work folders
+*.zip
+*_pack/
+*_outputs/

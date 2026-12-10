@@ -1,0 +1,8 @@
+strategy,fix,Sharpe > baseline,MaxDD < baseline,Sharpe > control,MaxDD < control
+donchian,chop filter: ADX14 > 20,1/10 (p 0.02),5/10 (p 1.00),2/10 (p 0.11),4/10 (p 0.75)
+donchian,inverse-ATR vol sizing (cap 2x),7/10 (p 0.34),7/10 (p 0.34),7/10 (p 0.34),8/10 (p 0.11)
+ma,chop filter: ADX14 > 20,4/10 (p 0.75),6/10 (p 0.75),6/10 (p 0.75),3/10 (p 0.34)
+ma,inverse-ATR vol sizing (cap 2x),8/10 (p 0.11),1/10 (p 0.02),7/10 (p 0.34),8/10 (p 0.11)
+rsi2,shock lockout: no entry 5 bars after |r| > 3 sd,3/10 (p 0.34),5/10 (p 1.00),6/10 (p 0.75),1/10 (p 0.02)
+rsi2,inverse-ATR vol sizing (cap 2x),3/10 (p 0.34),6/10 (p 0.75),3/10 (p 0.34),7/10 (p 0.34)
+rsi2,trend filter: ADX14 < 25,3/10 (p 0.34),5/10 (p 1.00),4/10 (p 0.75),1/10 (p 0.02)

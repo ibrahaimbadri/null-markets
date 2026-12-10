@@ -1,0 +1,6 @@
+trait,dose,measured,trades,trades_per_seed,sharpe,d_sharpe,z_sharpe,d_maxdd,z_maxdd,impact_share_%,direction,note
+mean reversion,H 0.45,Hurst 0.45,3416,341.6,-2.6782,-2.8583,-4.2804,0.19818,4.2214,-51.078,- fragility (dominant),"bleeds in chop: it loses when prices snap back (code mechanics, not a market-timing filter)"
+trend persistence,H 0.55,Hurst 0.551,2972,297.2,2.5024,2.3222,3.582,-0.075061,-1.9259,41.498,+ fuel,"harvests directional persistence: it earns when moves keep going (code mechanics, not a market-timing filter)"
+periodicity,"5% of variance, period 12 bars, random phase per seed (strongest; P6: -0.18, P12: -0.42, P24: -0.09; phase locked to the calendar instead: P6: -0.09, P12: -0.51, P24: -0.19)",periodicity 0.0435,3182,318.2,-0.23528,-0.41545,-3.5667,0.024087,3.3604,-7.424,- fragility,information only: oscillation hurts it; real markets show no return periodicity above noise (<= 1%)
+fat tails,"crash gaps 12.2 sd at 0.0033/bar (kurtosis target 75; continuous Student-t df 2.8: dSharpe +0.48, dMaxDD -2.7 pp)",kurtosis 72.8,2950,295,0.2411,0.060931,0.15766,0.00079032,0.021457,,neutral,within seed noise
+volatility clustering,regime x4 (ac1|r| 0.30),ac1|r| 0.308,3131,313.1,0.25673,0.076564,0.22388,0.020026,0.74307,,neutral,within seed noise

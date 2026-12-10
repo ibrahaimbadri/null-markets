@@ -1,0 +1,6 @@
+trait,dose,measured,trades,trades_per_seed,sharpe,d_sharpe,z_sharpe,d_maxdd,z_maxdd,impact_share_%,direction,action
+mean reversion,H 0.45,Hurst 0.45,899,89.9,-0.20866,-0.1433,-1.9637,0.095458,1.9004,,neutral,within seed noise: no action
+trend persistence,H 0.55,Hurst 0.549,758,75.8,0.24861,0.31396,3.3265,-0.081615,-1.3925,100,+ fuel (dominant),add a chop/range filter so it stays out of mean-reverting chop
+periodicity,"5% of variance, period 24 bars, random phase per seed (strongest; P6: -0.00, P12: -0.02, P24: -0.03; phase locked to the calendar instead: P6: -0.01, P12: -0.04, P24: +0.00)",periodicity 0.0462,829,82.9,-0.091437,-0.026079,-1.0027,0.014101,0.89162,,neutral,within seed noise: no action
+fat tails,"crash gaps 12.2 sd at 0.0033/bar (kurtosis target 75; continuous Student-t df 2.5: dSharpe +0.02, dMaxDD +0.4 pp)",kurtosis 72.1,754,75.4,0.055599,0.12096,1.6598,-0.10749,-1.5663,,neutral,within seed noise: no action
+volatility clustering,regime x4 (ac1|r| 0.31),ac1|r| 0.303,838,83.8,-0.043543,0.021815,0.21747,-0.013679,-0.20945,,neutral,within seed noise: no action

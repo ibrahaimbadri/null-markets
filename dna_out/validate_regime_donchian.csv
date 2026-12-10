@@ -1,0 +1,4 @@
+strategy,trait,windows,window_bars,spread_vs_noise,sharpe_pred,sharpe_pred_from,sharpe_rho,sharpe_p,sharpe_top_minus_bottom_q,sharpe_verdict,maxdd_pred,maxdd_pred_from,maxdd_rho,maxdd_p,maxdd_top_minus_bottom_q,maxdd_verdict
+donchian,Hurst,31,500,1.0271599263003532,+,trend persistence,0.21612903225806454,0.24289952333783013,1.3405736129536514,Weak (same sign),−,trend persistence,-0.28911290322580646,0.11468905409982422,-0.026185512868683092,Weak (same sign)
+donchian,ac1|r| (vol clustering),31,500,1.3944442614296975,0,neutral,-0.30806451612903224,0.09178988749338901,-1.5135486028610994,— (no prediction),0,neutral,0.03588709677419356,0.8480075108780614,-0.0005081248559940382,— (no prediction)
+donchian,excess kurtosis (tails),31,500,35.79184678989112,0,neutral,-0.09274193548387098,0.6197410829999634,0.4233110790592377,— (no prediction),0,neutral,0.1645161290322581,0.37648409445667885,0.006679730891605604,— (no prediction)

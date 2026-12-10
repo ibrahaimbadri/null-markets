@@ -1,0 +1,4 @@
+strategy,trait,windows,window_bars,spread_vs_noise,sharpe_pred,sharpe_pred_from,sharpe_rho,sharpe_p,sharpe_top_minus_bottom_q,sharpe_verdict,maxdd_pred,maxdd_pred_from,maxdd_rho,maxdd_p,maxdd_top_minus_bottom_q,maxdd_verdict
+rsi2,Hurst,10,250,1.6567555203126856,−,trend persistence,-0.6606060606060605,0.03758837757140939,-1.2534593508998995,Match,+,trend persistence,0.43030303030303024,0.21449233253280775,0.025123142357063963,Weak (same sign)
+rsi2,ac1|r| (vol clustering),10,250,2.9068332288833623,0,neutral,-0.13939393939393938,0.7009318849100584,-0.49896161542192274,— (no prediction),0,neutral,0.32121212121212117,0.3654683104386702,0.02861311339318307,— (no prediction)
+rsi2,excess kurtosis (tails),10,250,8.565670472413228,0,neutral,-0.12727272727272726,0.7260570147627894,-0.9307539047119291,— (no prediction),0,neutral,0.28484848484848485,0.42503815489214547,0.037636282463550955,— (no prediction)

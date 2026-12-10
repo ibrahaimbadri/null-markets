@@ -1,0 +1,4 @@
+strategy,trait,windows,window_bars,spread_vs_noise,sharpe_pred,sharpe_pred_from,sharpe_rho,sharpe_p,sharpe_top_minus_bottom_q,sharpe_verdict,maxdd_pred,maxdd_pred_from,maxdd_rho,maxdd_p,maxdd_top_minus_bottom_q,maxdd_verdict
+emacross,Hurst,31,500,1.1174169257053297,+,mean reversion,0.01895161290322581,0.9193989840247143,-0.15804764166095409,Weak (same sign),−,trend persistence,-0.07096774193548387,0.7044109201080131,-0.00017831880577379167,Weak (same sign)
+emacross,ac1|r| (vol clustering),31,500,1.4755343726167116,0,neutral,0.004435483870967742,0.9811071080676426,1.2140846716825244,— (no prediction),0,neutral,-0.034677419354838715,0.8530746375836081,-0.0010687148569972493,— (no prediction)
+emacross,excess kurtosis (tails),31,500,41.21508014883027,0,neutral,0.2016129032258065,0.2767628754985213,5.332828748172936,— (no prediction),0,neutral,-0.3270161290322581,0.07254807235495975,-0.004176328282332872,— (no prediction)
