@@ -269,6 +269,14 @@ Both tests run the same two checks:
   always fills at its own level. Only crash gaps jump a stop, which is why the profile uses them.
 - **Real-market windows are contemporaneous.** Each window's trait is measured on the same bars it is scored on, so
   layer 4 shows association, not a forecast.
+- **Calendars from outside the data are invisible.** Synthetic and alien bars reuse your data's timestamps, so holidays,
+  half-days and session changes in the data stay in. Any calendar derived from the bars' own timestamps is also covered
+  by the truncation test.
+  - A schedule from outside the data (a hardcoded close time, or a holiday or expiry library) is the same in every run,
+    and knowing it earns nothing on a random walk. A schedule that was only published later therefore passes every test.
+  - Check such code by reading it; for example, the built-in EMACross hardcodes the 09:30–16:00 New York session.
+  - A calendar truncation test (change the schedule only after a cut date, then confirm no earlier trade changes) is
+    possible when the calendar is passed in as data.
 
 <details>
 <summary>Detailed caveats</summary>
