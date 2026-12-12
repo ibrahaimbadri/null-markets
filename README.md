@@ -57,7 +57,7 @@ Each layer answers a different question, and the layers are never mixed:
 |---|---|---|---|---|
 | 1 | Null markets (`nullmarkets.check()`) | random walks, plus your real bars shuffled with drift removed: no structure by construction | Is the code honest? Pass/fail verdict on bugs and look-ahead | CLEAN / BUG SUSPECTED / BUG / INCONCLUSIVE / TESTER INVALID |
 | 2 | Alien Markets (`aliens.py`) | real physical series: weather, tides, grid load, river flow, seismic | What happens on real, exaggerated pathologies? A memorable stress test | diagnosis only |
-| 3 | Isolated dials: the Signed Sensitivity Profile (`dna.py`) | random walk with ONE trait changed | Which trait does the code mechanically harvest (+) or break on (−)? (ΔSharpe, compounded ΔMaxDD) | diagnosis only |
+| 3 | Isolated dials: the Signed Sensitivity Profile (`dna.py`; comparable rows in `fingerprint.py`) | random walk with ONE trait changed | Which trait does the code mechanically harvest (+) or break on (−)? (ΔSharpe, compounded ΔMaxDD) | diagnosis only |
 | 4 | Reality check (`validate_macro.py`, `validate_real.py`) | real markets: 20 years of daily data, 5 asset classes | Do the dial findings show up in real markets, and do textbook fixes help? | `dna_out/validate_macro.md` |
 
 **A pass in layer 1 means honest code, not an edge.** Layers 2 to 4 never feed the verdict.
@@ -227,6 +227,38 @@ Only two notes are engineering **WARNINGS**:
 
 </details>
 
+### Comparable fingerprints (`fingerprint.py`)
+Each DNA profile above runs on its strategy's own market, so two profiles can't be compared fairly. `fingerprint.py`
+runs the same profile on a **fixed reference template per bar size** (15m, 4h, daily: fixed length, volatility and
+seeds). The output is one row per strategy, the z of the Sharpe change for each trait, plus a similarity score
+(cosine) between rows. It's in [dna_out/fingerprints.md](dna_out/fingerprints.md):
+
+| strategy | template | mean reversion | trend persistence | periodicity | crash gaps | vol clustering |
+|---|---|---|---|---|---|---|
+| MA 20/80 | 15m | −4.3 | +3.7 | −3.7 | +0.2 | +0.2 |
+| EMACross | 15m | −3.3 | +2.1 | −1.1 | −0.8 | +1.0 |
+| Donchian | 4h | −5.8 | +5.5 | −7.0 | +0.0 | +0.6 |
+| RSI2 | daily | +2.6 | −6.7 | −6.5 | −1.5 | −0.3 |
+
+The three trend followers come out at similarity +0.94 to +1.00, and each is −0.73 to −0.89 against RSI2.
+
+Before you read much into it:
+- **It's a coarse classifier.** Mean reversion and trend persistence are nearly mirror images, so the score is
+  mostly one axis: trend follower vs mean reverter. It can't tell two trend followers apart. MA and EMACross get a
+  "same bet?" flag (+0.94) mostly for that reason.
+- **Periodicity is shown but left out of the similarity score.** The self-test exposed it: near-identical MAs flip
+  sign on it (20/80 z −3.7, 22/88 +4.1, 18/72 −8.6), because it measures resonance between the MA window and the
+  cycle period, not the bet. Real markets show no return periodicity above noise anyway. This decision came after
+  seeing the self-test, so treat it as a fix, not a prediction.
+- **Compare within a template.** z grows with series length and seed count, so across templates only the shape
+  compares.
+- **It says nothing about profit.**
+
+```
+python fingerprint.py ma emacross donchian rsi2                       # the built-ins
+python fingerprint.py --strategy my_file.py:my_strategy --template 15m  # add yours to the library
+```
+
 ## Layer 4: real-market reality check
 
 - **`validate_macro.py`, the main test:**
@@ -345,11 +377,9 @@ Planned, in order:
    the default. A bug that only appears at some settings (a lookback that lines up with an indexing error, or a stop
    multiple that triggers a same-bar fill) would then be caught. This tests the code across its parameter space; it
    does not search for the best parameters.
-3. **Comparable strategy fingerprints.** Today each profile is built on its own real market's template, and the rows
-   shift when the template changes. A fixed reference template would make fingerprints comparable across strategies:
-   a one-row-per-strategy table and a library of fingerprints, starting with the four built-ins. A fingerprint shows
-   what a strategy depends on, not whether it makes money. Its use is spotting strategies that are the same bet in
-   disguise, or that break on the same thing.
+3. **Sharper fingerprints.** The first version is done (`fingerprint.py`), but it only separates trend followers from
+   mean reverters. Telling two trend followers apart needs traits on other axes, such as holding-time sensitivity,
+   reaction to gaps of each sign, or the volatility clustering × trend interaction from item 5.
 4. **A truly out-of-sample test.** Lock the profile's predictions now, with a date, and score them on market data
    that doesn't exist yet. Layer 4's halves were already in the data when the predictions were made.
 5. **Interaction experiments.** Combine dials (`synth()` already accepts several at once), starting with volatility
@@ -393,4 +423,6 @@ first use.
   `python selftest.py btc15m.csv`.
 - `blackbox_bars_selftest.py` and `mtf_selftest.py` take a generated pack; the MTF pack is built from an m5 CSV you
   supply.
+- `python fingerprint_selftest.py` needs no market data (about 2 minutes). Near-identical MAs (20/80, 22/88) must match more
+  closely than either matches RSI2, and a trend follower and a mean reverter must land on opposite sides.
 - Gates and sizing in `validate_real.py` / `validate_macro.py` run a truncation causality self-test on every run.
