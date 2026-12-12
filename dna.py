@@ -16,7 +16,7 @@ HERE = pathlib.Path(__file__).resolve().parent; sys.path.insert(0, str(HERE))
 import argparse
 import numpy as np, pandas as pd
 from scipy import stats
-import nullmarkets as N, strategies as S, aliens as A
+import nullmarkets as N, strategies as S, aliens as A, report as R
 from testcases import ma
 
 
@@ -267,6 +267,7 @@ def main():
     (out / f'dna_{g.strategy}.md').write_text(f'# Strategy DNA: {title}\n\n```\n' + '\n'.join(lines[:k]) + '\n```\n'
                                              + '\n'.join(lines[k:]) + '\n', encoding='utf-8')
     t.to_csv(out / f'dna_{g.strategy}.csv', index=False, float_format='%.5g'); chart(t, res, title, mkt, out / f'dna_{g.strategy}.png')
+    R.write(g.strategy, title, mkt, res, curve, p, t, out)
     print(f'wrote {out / f"dna_{g.strategy}.md"} and .png')
 
 

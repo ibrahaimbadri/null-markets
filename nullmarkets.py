@@ -260,6 +260,8 @@ def check(strat, real, name='strategy', seeds=20, alpha=0.01, n_tests=1, cost=0.
     log(f'4 null test (gross R per trade, mean over series): random walk {m_rw.mean():+.4f} (p {p_rw:.3f}, {np.mean(m_rw > 0)*100:.0f}% of '
         f'series > 0) | random walk + volatility clustering {m_h5.mean():+.4f} (p {p_h5:.3f})')
     m_sn = _series_means(sn, gross, S); p_sn = _p_pos(m_sn); res['null_shuffled'] = (m_sn.mean(), p_sn)
+    res['series'] = dict(random_walk=m_rw, vol_clustering=m_h5, shuffled=m_sn, random_entries=neg, random_entries_shuffled=neg_sn,
+                         planted_leak=pos)   # one mean R per null series, for charts
     log(f'  second generator: shuffled real bars, drift removed {m_sn.mean():+.4f} (p {p_sn:.3f}, {np.mean(m_sn > 0)*100:.0f}% of series > 0)')
     sig = min(p_rw, p_h5) < A; rep = None; sig_sn = p_sn < A; rep_sn = None
     if sig:

@@ -11,6 +11,11 @@ flow and seismic signals show what the code does on real, exaggerated pathologie
 *One run of `dna.py`: the RSI2 strategy is CLEAN on random walks. It earns in choppy, mean-reverting markets (left
 panel, H < 0.5), bleeds in trends, and loses on tides and seismic signals.*
 
+**New here? Start with a one-page report.** Each answers four questions with a chart and a plain-English sentence:
+is the code honest, how small a bug would the test catch, what the strategy depends on, and how it behaves on
+strange markets. [MA crossover](dna_out/report_ma.md) · [EMACross](dna_out/report_emacross.md) ·
+[Donchian](dna_out/report_donchian.md) · [RSI2](dna_out/report_rsi2.md). `python dna.py <strategy>` writes one.
+
 ## Quickstart
 
 Tested on Python 3.12 with numpy 1.26, pandas 3.0, scipy 1.13, matplotlib 3.9 and openpyxl 3.1.
