@@ -11,6 +11,7 @@ ONE trait and hold the rest; the builder must never invent readings.
   null 2     shuffle_slots keeps each clock slot's real returns, removes drift (no false alarm on a drifting market),
              and a planted lookahead still earns on it
   curve      graded planted lookahead: full leak always caught, none at strength 0, detection falls with strength
+  fills      the fill audit trips on one fill 0.001% outside its bar; optimistic in-bar fills (audit-blind) get their own curve
   builder    highs/lows = actual extreme readings; too few readings per candle refused (no interpolation); gaps dropped;
              price = level (not cumulative changes), positive, per-bar std = the reference market's
 usage: python dials_selftest.py"""
@@ -172,5 +173,20 @@ expect('detection curve: full leak always caught, no false alarms at strength 0,
        cv.detected[1.0] == 1 and cv.detected[0.0] == 0
        and (cv.sort_index().detected.diff().dropna() >= 0).all() and (cv.sort_index().R_lift.diff().dropna() > 0).all()
        and cv.attrs['limit'] < 1, ' | '.join(f'{f:g}: {r.detected:.0%}' for f, r in cv.iterrows()))
+
+# ---------------------------------------------------------------- graded fill controls
+cr = N.synth(A.tmpl(3000, '1h'), 0.5, 4, sig=0.004); tr = alt(cr)
+nudge = [(i, j, d, ep * (1 + 1e-5) if k == 0 else ep, xp) for k, (i, j, d, ep, xp) in enumerate(
+    [(i, j, d, cr.high.values[i], xp) for i, j, d, ep, xp in tr])]          # one entry 0.001% above its bar's high
+expect('fill audit: a single fill 0.001% outside its bar trips it; fills at the exact high/low do not',
+       N.fill_audit(cr, nudge) == 1 and N.fill_audit(cr, [(i, j, d, cr.high.values[i], xp) for i, j, d, ep, xp in tr]) == 0)
+op = N.optimistic(cr, tr, 0.5)
+expect('optimistic fills stay inside the bar (fill audit blind) and move halfway to the best price',
+       N.fill_audit(cr, op) == 0 and all(np.isclose(o[3], t[3] + 0.5 * ((cr.low.values[t[0]] if t[2] > 0 else cr.high.values[t[0]]) - t[3]))
+                                         for o, t in zip(op, tr)))
+cf = N.detection_curve(alt, cr, reps=4, kind='fill', log=lambda x: None).set_index('strength')
+expect('fill curve: best-case fills always caught, no false alarms at 0, detection and R lift fall with strength',
+       cf.detected[1.0] == 1 and cf.detected[0.0] == 0 and (cf.sort_index().detected.diff().dropna() >= 0).all()
+       and (cf.sort_index().R_lift.diff().dropna() > 0).all(), ' | '.join(f'{f:g}: {r.detected:.0%}' for f, r in cf.iterrows()))
 
 print('\nDIALS SELFTEST', 'PASSED' if ok else 'FAILED'); raise SystemExit(0 if ok else 1)

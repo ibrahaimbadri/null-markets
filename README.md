@@ -8,7 +8,7 @@ flow and seismic signals show what the code does on real, exaggerated pathologie
 > numbers may change as it is tested on more pipelines. It makes no claim that any strategy has an edge.
 
 ![RSI2 strategy DNA: CLEAN verdict, sensitivity dials and alien markets](dna_out/dna_rsi2.png)
-*One run of `dna.py`: the RSI2 strategy is CLEAN on random walks. It earns in choppy, mean-reverting markets (left
+*One run of `dna.py`: the RSI2 strategy is CLEAN on the null markets. It earns in choppy, mean-reverting markets (left
 panel, H < 0.5), bleeds in trends, and loses on tides and seismic signals.*
 
 **New here? Start with a one-page report.** Each answers four questions with a chart and a plain-English sentence:
@@ -127,6 +127,9 @@ The test used 48 pooled 500-bar windows and 10 asset-halves (BTC since 2014).
 - **Detection curve** (`detection_curve()`, separate from the verdict): the planted look-ahead at five strengths, from
   every trade knowing the next bar down to 3% of trades and none. Each strength is scored on 5 fresh sets of 20 random
   walks. The result says which leak sizes a CLEAN verdict actually rules out for this strategy and data length.
+  `kind='fill'` does the same for optimistic fills inside the bar (each fill moved part of the way to the bar's best
+  price). The fill audit can't see those, because they never leave the bar; it does catch a single fill 0.001%
+  outside its bar.
 - **Profile:** a persistence profile.
 
 Synthetic candles have Brownian-bridge highs and lows, and the price is a martingale (σ²/2 drift correction).
@@ -307,8 +310,9 @@ Both tests run the same two checks:
 ## Limits (read before quoting a result)
 - **A pass rules out only large leaks.** On the four built-in strategies, a full one-bar look-ahead is caught every
   time, but a leak on 30% of trades is caught in 80% of seed sets for Donchian and in 0–40% for the other three. Leaks
-  on 10% of trades are never caught. Noisy per-trade results hide small leaks, so read each report's detection curve
-  before quoting a CLEAN.
+  on 10% of trades are never caught. Optimistic fills are caught sooner, because they touch every trade: fills moved
+  30% of the way to the bar's best price are always caught, and 10% only for Donchian. Noisy per-trade results hide
+  small bugs, so read section 2 of each report before quoting a CLEAN.
 - **A pass means honest code, not an edge.** This applies to every part of the tester. The verdict also can't see
   process leaks: tuning on the test period, picking assets after the fact, or choosing a training window with hindsight.
 - **Alien markets and dials are diagnosis only.** They have real structure, so profit or loss on them is not a bug, and
@@ -376,20 +380,24 @@ Both tests run the same two checks:
 
 ## Roadmap
 Planned, in order:
-1. **Graded fill and delay controls.** The look-ahead detection curve is done (see Layer 1). The same idea applies to
-   the fill audit and the delay test: plant a known small violation and check that it trips.
-2. **Parameter sweeps on the null markets.** Every parameter setting must earn about zero on a null market, not only
+1. **Parameter sweeps on the null markets.** Every parameter setting must earn about zero on a null market, not only
    the default. A bug that only appears at some settings (a lookback that lines up with an indexing error, or a stop
    multiple that triggers a same-bar fill) would then be caught. This tests the code across its parameter space; it
    does not search for the best parameters.
-3. **Sharper fingerprints.** The first version is done (`fingerprint.py`), but it only separates trend followers from
+2. **Sharper fingerprints.** The first version is done (`fingerprint.py`), but it only separates trend followers from
    mean reverters. Telling two trend followers apart needs traits on other axes, such as holding-time sensitivity,
-   reaction to gaps of each sign, or the volatility clustering × trend interaction from item 5.
-4. **A truly out-of-sample test.** Lock the profile's predictions now, with a date, and score them on market data
+   reaction to gaps of each sign, or the volatility clustering × trend interaction from item 4.
+3. **A truly out-of-sample test.** Lock the profile's predictions now, with a date, and score them on market data
    that doesn't exist yet. Layer 4's halves were already in the data when the predictions were made.
-5. **Interaction experiments.** Combine dials (`synth()` already accepts several at once), starting with volatility
+4. **Interaction experiments.** Combine dials (`synth()` already accepts several at once), starting with volatility
    clustering × the others. The real-data check found that volatility clustering varies across real windows while
    Hurst barely does.
+
+Done from earlier versions of this list: graded leak and fill controls (Layer 1), comparable fingerprints
+(`fingerprint.py`). A graded delay control was dropped: the delay test runs on the null markets, where any profit at
+lag 0 is already caught by the null test, so a planted delay bug would only re-measure the null test. A lag curve on
+real data (does the edge fade smoothly or fall off a cliff after one bar?) would be the useful version, as
+information only.
 
 Out of scope, on purpose:
 - **Selection bias from parameter searches** (deflated Sharpe and similar). That is a process leak, which this

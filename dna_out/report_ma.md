@@ -11,28 +11,32 @@ Tested on BTC 15m, 20000 bars to 2026-11. Detailed numbers: [dna_ma.md](dna_ma.m
 ## 2  How small a bug would this catch?
 ![sensitivity](report_ma_2_sensitivity.png)
 
-*How to read it:* each bar is a leak of a given size planted on purpose, and how often the test caught it. Bars above the dashed line are caught reliably. The "none" bar is the false-alarm rate.
+*How to read it:* two kinds of bug are planted on purpose at five sizes, on fresh random walks, and each bar shows how often the null test caught it. Bars above the dashed line are caught reliably. The "none" bars are the false-alarm rate.
 
-**Only big leaks are caught reliably.** A leak on every trade is caught in at least 80% of tests; a leak on 10% of trades is caught 0% of the time. With no leak, the test raised a false alarm 0% of the time. So a clean verdict above rules out large leaks only: a small one could still be hiding.
+- **Peeking at the next bar:** caught reliably for only a leak on every trade; a leak on 10% of trades is caught 0% of the time.
+- **Optimistic fills inside the bar** (the fill audit only sees fills outside it): caught reliably for fills moved toward the bar's best price by of 30% or more; fills moved 10% of the way are caught 0% of the time.
+- **False alarms** with nothing planted: 0% and 0%.
+
+So a clean verdict in section 1 rules out bugs of these sizes and larger. Smaller ones could still be hiding.
 
 ## 3  What does the strategy depend on?
 ![fingerprint](report_ma_3_fingerprint.png)
 
-*How to read it:* each bar turns up one market trait in a synthetic market and measures the change in Sharpe. Blue = the trait helps, orange = it hurts, grey (inside the shaded band) = noise. This shows what the strategy needs from a market, not whether real markets will give it that.
+*How to read it:* each bar turns up one market trait in a synthetic copy of the test market (same calendar and volatility) and measures the change in Sharpe against the plain random walk. Blue = the trait helps, orange = it hurts, grey (inside the shaded band) = noise. This shows what the strategy needs from a market, not whether real markets will give it that.
 
 In short, this strategy is a **trend follower**.
 - Helped by: trend persistence (moves that keep going).
 - Hurt by: mean reversion (prices snapping back), periodicity (regular cycles).
 - Not affected: sudden crash gaps, calm and wild stretches.
 - Cycles: real markets show none above noise, so read that row as a quirk of the code's window length, not a risk.
-- Closest strategies in the library (similarity from +1 = same bet to −1 = opposite bet): donchian +1.00 (other bar size: rough), emacross +0.94, rsi2 -0.87 (other bar size: rough).
+- Closest strategies in the library (similarity from +1 = same bet to −1 = opposite bet): donchian +1.00 (other bar size: rough), emacross +0.94, rsi2 -0.87 (other bar size: rough). The library scores every strategy on a fixed reference market, so its numbers can differ a little from the bars above.
 
 ## 4  How does it behave on strange markets?
 ![dials and natural signals](dna_ma.png)
 
 *How to read it:* the blue line is a synthetic market with one trait turned up step by step; the orange dots are natural signals (weather, tides, rivers, earthquakes) placed at their measured trait. A dot on the line means that trait explains its result; a dot far off it means something else does.
 
-Best natural signal: seismic (Sharpe -0.10); worst: tides (Sharpe -208.71). Profit or loss here is not a bug: these signals have real structure. They show where the strategy could break that the dials don't cover.
+Highest Sharpe on a natural signal: seismic (-0.10); lowest: tides (-208.71). Profit or loss here is not a bug: these signals have real structure. They show where the strategy could break that the dials don't cover.
 
 ---
 Sections 3 and 4 are diagnosis only and never change the verdict in section 1.

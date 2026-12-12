@@ -12,7 +12,8 @@ real data: 316 trades, mean R +0.128 (net of cost 0.0)
 5 delay test (enter one bar later, random walk): mean R -0.0060 (p 0.529) vs -0.0030
 6 profile (information, gross R per trade): H 0.3: -0.802  H 0.4: -0.659  H 0.5: +0.119  H 0.6: +1.969  H 0.7: +7.043 | shuffled real days +0.082 | real +0.128 (measured H of real: 0.488)
 VERDICT: CLEAN: no profit where none can exist (honest code - says nothing about an edge)
-detection curve (5 sets x 20 random walks, alpha 0.0100; strength = share of trades that know the next 1 bar(s)): 1: 100% (+0.651 R) | 0.3: 0% (+0.114 R) | 0.1: 0% (+0.042 R) | 0.03: 0% (+0.014 R) | 0: 0% (+0.000 R) -> caught in >= 80% of sets down to strength 1
+detection curve, lookahead (5 sets x 20 random walks, alpha 0.0100; strength = share of trades that know the next bar): 1: 100% (+0.651 R) | 0.3: 0% (+0.114 R) | 0.1: 0% (+0.042 R) | 0.03: 0% (+0.014 R) | 0: 0% (+0.000 R) -> caught in >= 80% of sets down to strength 1
+detection curve, fill (5 sets x 20 random walks, alpha 0.0100; strength = share of the way from each fill to the bar's best price): 1: 100% (+0.997 R) | 0.3: 100% (+0.299 R) | 0.1: 0% (+0.100 R) | 0.03: 0% (+0.030 R) | 0: 0% (+0.000 R) -> caught in >= 80% of sets down to strength 0.3
 ```
 
 ## Strategy DNA (compounded Sharpe and max drawdown as in the profile; gross R per trade for comparison with check(); dials: mean of 5 seeds, trades pooled)
@@ -45,6 +46,7 @@ Low-N rows (< 30 trades) are shown for completeness only and left out of any sum
 
 VERDICT (null markets only): CLEAN: no profit where none can exist (honest code - says nothing about an edge)
 Leak size this verdict rules out: only a full one-bar lookahead (every trade knows the next bar) - caught in >= 80% of seed sets, see the detection curve above. Weaker leaks can pass.
+Optimistic fills this verdict rules out: fills moved 30% or more of the way to the bar's best price - caught in >= 80% of seed sets. The fill audit only sees fills outside the bar.
 Alien markets and dials are DIAGNOSIS ONLY: they have real structure, so profit on them is not a bug, and they never feed the verdict. Alien bars are laid on the real calendar; each alien series is shorter or longer than the real one (bars column).
 Sources: Weather data: Open-Meteo.com (ERA5 reanalysis, CC BY 4.0), Phoenix AZ 2016-2025 | NOAA CO-OPS station 8410140 Eastport ME, 6-minute water level 2023-2024 (public domain) | US EIA Hourly Electric Grid Monitor, Lower-48 demand (public domain) | USGS 02336300 Peachtree Creek at Atlanta GA, 15-minute discharge 2023-2024 (public domain) | IU network (GSN, Albuquerque Seismological Laboratory/USGS), ANMO VHZ 2024, via EarthScope FDSN; doi:10.7914/SN/IU
 

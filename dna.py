@@ -203,6 +203,13 @@ def profile_chart(t, meta, title, path):
     fig.tight_layout(); fig.savefig(path, dpi=130); plt.close(fig)
 
 
+def fill_line(lim):
+    if not lim == lim: return 'Optimistic fills this verdict rules out: none - even best-case fills are not reliably caught here.'
+    return ('Optimistic fills this verdict rules out: ' + ('only best-case fills (every fill at the bar\'s best price)' if lim == 1 else
+            f'fills moved {lim:.0%} or more of the way to the bar\'s best price') + ' - caught in >= 80% of seed sets. The fill '
+            'audit only sees fills outside the bar.')
+
+
 def leak_line(lim):
     if not lim == lim: return 'Leak size this verdict rules out: none - even a full one-bar lookahead is not reliably caught here.'
     return ('Leak size this verdict rules out: ' + ('only a full one-bar lookahead (every trade knows the next bar)' if lim == 1 else
@@ -220,6 +227,7 @@ def main():
 
     res = N.check(strat, real, f'{title} on {mkt}', seeds=g.seeds, dial_seeds=g.dial_seeds, log=log)   # the verdict, unchanged
     curve = N.detection_curve(strat, real, seeds=g.seeds, log=log)   # what size of leak a CLEAN verdict rules out
+    fcurve = N.detection_curve(strat, real, seeds=g.seeds, kind='fill', log=log)   # and what size of optimistic fill
     ann = np.sqrt(len(real) / ((real.time.iloc[-1] - real.time.iloc[0]).days / 365.25))
     rows = [dict(market=f'real: {mkt}', kind='information', **run(strat, real, ann), **A.fingerprint(real.close.values))]
     for H in PERSIST:
@@ -242,7 +250,7 @@ def main():
         + (', '.join(f'{r.market} (n={int(r.trades)})' for _, r in t[(t.kind == 'diagnosis') & (t.trades < MIN_TRADES)].iterrows()) or 'none')
         + '. ATR collapse voids only the R/trade column (R = move / ATR explodes); the compounded Sharpe and MaxDD stand.')
     log(f'\nVERDICT (null markets only): {res["verdict"]}')
-    log(leak_line(curve.attrs['limit']))
+    log(leak_line(curve.attrs['limit'])); log(fill_line(fcurve.attrs['limit']))
     log('Alien markets and dials are DIAGNOSIS ONLY: they have real structure, so profit on them is not a bug, and they never '
         'feed the verdict. Alien bars are laid on the real calendar; each alien series is shorter or longer than the real one '
         '(bars column).')
@@ -266,12 +274,12 @@ def main():
     profile_chart(p, meta, title, out / f'dna_{g.strategy}_profile.png')
     (out / f'dna_{g.strategy}.md').write_text(f'# Strategy DNA: {title}\n\n```\n' + '\n'.join(lines[:k]) + '\n```\n'
                                              + '\n'.join(lines[k:]) + '\n', encoding='utf-8')
-    t.to_csv(out / f'dna_{g.strategy}.csv', index=False, float_format='%.5g'); chart(t, res, title, mkt, out / f'dna_{g.strategy}.png')
-    R.write(g.strategy, title, mkt, res, curve, p, t, out)
+    t.to_csv(out / f'dna_{g.strategy}.csv', index=False, float_format='%.5g'); chart(t, res, title, mkt, out / f'dna_{g.strategy}.png', g.dial_seeds)
+    R.write(g.strategy, title, mkt, res, curve, fcurve, p, t, out)
     print(f'wrote {out / f"dna_{g.strategy}.md"} and .png')
 
 
-def chart(t, res, title, mkt, path):
+def chart(t, res, title, mkt, path, seeds=5):
     """All four panels on compounded Sharpe (the profile's metric). Low-N rows (< MIN_TRADES trades) are greyed; ATR collapse
     voids only the R/trade table column, not the Sharpe. Symlog only when a Sharpe is extreme (|Sharpe| > 10)."""
     import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
@@ -286,14 +294,15 @@ def chart(t, res, title, mkt, path):
               ('cycle', 'periodicity', 'Periodicity: variance share of top peak', 'log', -1))   # -1: labels left of the points
     for a, (name, x, xl, scale, side) in zip(ax, panels):
         d = pd.concat([t[t.dial == name], rw.to_frame().T]).sort_values(x)
-        a.plot(d[x].astype(float), d.sharpe.astype(float), '-o', color=DIAL, lw=2, ms=6, label='synthetic dial (one trait changed)', zorder=2)
+        a.plot(d[x].astype(float), d.sharpe.astype(float), '-o', color=DIAL, lw=2, ms=6, label=f'synthetic dial (one trait changed; mean of {seeds} seeds)', zorder=2)
         v = al[np.isfinite(al[x].astype(float)) & np.isfinite(al.sharpe.astype(float))]; lv = v.trades < MIN_TRADES
         a.scatter(v[x][~lv], v.sharpe[~lv], s=70, color=ALIEN, edgecolor='white', lw=2, zorder=3, label='alien markets')
         if lv.any(): a.scatter(v[x][lv], v.sharpe[lv], s=70, color=GREY, edgecolor='white', lw=2, zorder=3, label=f'alien, low-N (< {MIN_TRADES} trades)')
         for i, (_, r) in enumerate(v.sort_values('sharpe').iterrows()):   # alternate above/below so neighbours don't collide
             a.annotate(r.market.split(': ')[1] + (' (low-N)' if r.trades < MIN_TRADES else ''), (r[x], r.sharpe),
                        xytext=(6 * side, 7 if i % 2 else -12), textcoords='offset points', ha='left' if side > 0 else 'right',
-                       fontsize=8, color=INK2 if r.trades < MIN_TRADES else INK)
+                       fontsize=8, color=INK2 if r.trades < MIN_TRADES else INK,
+                       arrowprops=dict(arrowstyle='-', color=INK2, lw=0.5, shrinkA=0, shrinkB=4))   # leader: which dot it names
         a.scatter([real[x]], [real.sharpe], marker='*', s=200, color=INK, edgecolor='white', lw=1.5, zorder=4, label=f'real ({mkt})')
         a.set_xscale(scale) if scale != 'symlog' else a.set_xscale('symlog', linthresh=1)
         a.set_yscale(ys, **(dict(linthresh=1) if ys == 'symlog' else {})); a.axhline(0, color=INK2, lw=0.8)
@@ -308,8 +317,8 @@ def chart(t, res, title, mkt, path):
     col = [INK] + [DIAL] + [GREY if n else ALIEN for n in lown]
     ax[3].barh(y, b.sharpe.astype(float).fillna(0), color=col, height=0.6)
     hs = lambda h: f'H {h:.2f}' if np.isfinite(h) else 'H N/A'
-    lab = [f'{m}  ({hs(float(h))}, kurt {z0(float(k)):.0f}, n {int(n)})' + (f' [low-N (n={int(n)})]' if kd == 'diagnosis' and n < MIN_TRADES else '')
-           for m, h, k, n, kd in zip(b.market, b['hurst'], b['kurtosis'], b['trades'], b['kind'])]
+    lab = [f'{m}  (Sharpe {float(sv):+.2f}, {hs(float(h))}, kurt {z0(float(k)):.0f}, n {int(n)})' + (f' [low-N (n={int(n)})]' if kd == 'diagnosis' and n < MIN_TRADES else '')
+           for m, sv, h, k, n, kd in zip(b.market, b.sharpe, b['hurst'], b['kurtosis'], b['trades'], b['kind'])]
     ax[3].set_yticks(y, lab, fontsize=8); ax[3].axvline(0, color=INK2, lw=0.8); ax[3].grid(axis='x', color=GRID); ax[3].set_axisbelow(True)
     if ys == 'symlog': ax[3].set_xscale('symlog', linthresh=1)
     ax[3].set_xlabel('compounded Sharpe (grey = low-N, not a result)', color=INK2)

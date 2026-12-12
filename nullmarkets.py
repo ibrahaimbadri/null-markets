@@ -19,7 +19,8 @@ Checks (check(strat, real_df, ...)):
   6 profile     (information) R on the persistence dial H 0.3..0.7, and real data vs shuffled real days
 detection_curve(strat, real_df): how weak a planted lookahead the null test still catches for this strategy and data length
 (strength = share of trades that know the next bar; strength 0 = the false-alarm rate). A CLEAN verdict rules out leaks
-down to that strength, not smaller ones.
+down to that strength, not smaller ones. kind='fill' does the same for optimistic fills inside the bar (strength = share
+of the way to the bar's best price), which the fill audit cannot see.
 Verdict: BUG (truncation/fills) | TESTER INVALID (negative control failed) | INCONCLUSIVE (no power, or a result that did
 not repeat) | BUG SUSPECTED (profit on pure chance, twice) | CLEAN. CLEAN means honest code, not an edge.
 
@@ -176,25 +177,41 @@ def leak(df, trades, frac, rng, bars=1):
     return [t for t in trades if not (rng.random() < frac and t[2] * (c[min(t[0] + bars, n - 1)] - t[3]) <= 0)]
 
 
+def optimistic(df, trades, frac):
+    """Planted optimistic fill at strength `frac`: every entry and exit moves `frac` of the way from its own price toward
+    the bar's best price (a long buys toward the low and sells toward the high). Never leaves the bar, so the fill audit
+    cannot see it; frac 1 = best-case fills (the 'bestfill' test case); frac 0 = unchanged."""
+    h, l = df.high.values, df.low.values; out = []
+    for i, j, d, ep, xp, *rest in trades:
+        be, bx = (l[i], h[j]) if d > 0 else (h[i], l[j])
+        out.append((i, j, d, ep + frac * (be - ep), xp + frac * (bx - xp), *rest))
+    return out
+
+
+PLANTS = {'lookahead': ('share of trades that know the next bar', lambda df, tr, f, rng, bars: leak(df, tr, f, rng, bars)),
+          'fill': ('share of the way from each fill to the bar\'s best price', lambda df, tr, f, rng, bars: optimistic(df, tr, f))}
+
+
 def detection_curve(strat, real, strengths=(1.0, 0.3, 0.1, 0.03, 0.0), reps=5, seeds=20, alpha=0.01, n_tests=1, bars=1,
-                    log=print):
-    """How weak a planted lookahead the null test still catches, for THIS strategy and data length. Each of `reps`
+                    kind='lookahead', log=print):
+    """How weak a planted bug the null test still catches, for THIS strategy and data length. kind 'lookahead': leak();
+    kind 'fill': optimistic() (in-bar fills the fill audit cannot see). Each of `reps`
     independent sets of `seeds` fresh random walks is scored at every strength (the strategy runs once per walk; the
     leak is applied to its trades). detected = one-sided p < alpha / n_tests on the per-series mean R, as in check().
     Strength 0 is the false-alarm rate. Returns a DataFrame: strength, detected (share of sets), R_lift (mean R gained)."""
-    A = alpha / n_tests; hit = {f: [] for f in strengths}; lift = {f: [] for f in strengths}
+    A = alpha / n_tests; what, plant = PLANTS[kind]; hit = {f: [] for f in strengths}; lift = {f: [] for f in strengths}
     for k in range(reps):
         runs = [(df, strat(df)) for df in (synth(real, 0.5, 20000 + k * seeds + j) for j in range(seeds))]
         base = np.array([rvals(df, tr).mean() if len(tr) else np.nan for df, tr in runs])
         for f in strengths:
             rng = np.random.default_rng(90000 + 1000 * k + int(round(f * 1000)))
-            m = np.array([np.mean(r) if len(r := rvals(df, leak(df, tr, f, rng, bars))) else np.nan for df, tr in runs])
+            m = np.array([np.mean(r) if len(r := rvals(df, plant(df, tr, f, rng, bars))) else np.nan for df, tr in runs])
             hit[f].append(_p_pos(m) < A); lift[f].append(np.nanmean(m - base))
     t = pd.DataFrame({'strength': list(strengths), 'detected': [np.mean(hit[f]) for f in strengths],
                       'R_lift': [np.nanmean(lift[f]) for f in strengths]})
     caught = t[(t.strength > 0) & (t.detected >= 0.8)].strength; t.attrs['limit'] = caught.min() if len(caught) else np.nan
-    log(f'detection curve ({reps} sets x {seeds} random walks, alpha {A:.4f}; strength = share of trades that know the next '
-        f'{bars} bar(s)): ' + ' | '.join(f'{r.strength:g}: {r.detected:.0%} (+{r.R_lift:.3f} R)' for r in t.itertuples())
+    t.attrs['kind'] = kind
+    log(f'detection curve, {kind} ({reps} sets x {seeds} random walks, alpha {A:.4f}; strength = {what}): ' + ' | '.join(f'{r.strength:g}: {r.detected:.0%} (+{r.R_lift:.3f} R)' for r in t.itertuples())
         + f' -> caught in >= 80% of sets down to strength {t.attrs["limit"]:g}')
     return t
 

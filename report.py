@@ -40,7 +40,9 @@ def honest_chart(res, path):
     ax.scatter([], [], color=BLUE, s=22, label='your strategy, one dot per market'); ax.scatter([], [], color=GREY, s=22, label='random entries')
     ax.scatter([], [], color=ORANGE, s=22, label='your strategy + a planted leak'); ax.plot([], [], color=INK, lw=2, label='average')
     fig.legend(loc='lower center', ncol=4, frameon=False, fontsize=8)
-    ax.set_title(f'1  Is the code honest?   {res["verdict"].split(":")[0]}', loc='left', fontsize=12, color=INK)
+    v = res['verdict'].split(':')[0]
+    ax.set_title(f'1  Is the code honest?   {v} on null markets' + ('  (for bugs of the sizes in section 2)' if v == 'CLEAN' else ''),
+                 loc='left', fontsize=12, color=INK)
     fig.tight_layout(rect=(0, 0.07, 1, 1)); fig.savefig(path, dpi=130); plt.close(fig)
 
 
@@ -59,30 +61,39 @@ def honest_text(res):
     return f'**No verdict:** {v.split(": ", 1)[1]}.'
 
 
-def sensitivity_chart(curve, path):
-    plt = _plt(); c = curve.sort_values('strength')
-    lab = ['none' if f == 0 else f'{f:.0%}' for f in c.strength]
-    fig, ax = plt.subplots(figsize=(8, 3.4))
-    ax.bar(lab, 100 * c.detected, color=[BLUE if d >= 0.8 and f > 0 else GREY for d, f in zip(c.detected, c.strength)], width=0.6)
-    for x, d in zip(lab, c.detected): ax.annotate(f'{d:.0%}', (x, 100 * d), xytext=(0, 3), textcoords='offset points', ha='center', fontsize=9, color=INK)
-    ax.axhline(80, color=INK2, lw=1, ls='--'); ax.annotate('reliable (80%)', (-0.45, 80), xytext=(0, 3), textcoords='offset points', ha='left', fontsize=8, color=INK2)
-    ax.set_ylim(0, 112); ax.set_ylabel('caught in % of tests', color=INK2)
-    ax.set_xlabel('leak size: share of trades that secretly know the next bar', color=INK2); _style(ax); ax.grid(False)
+def sensitivity_chart(curve, fcurve, path):
+    plt = _plt(); c, f = curve.sort_values('strength'), fcurve.sort_values('strength')
+    assert list(c.strength) == list(f.strength); lab = ['none' if v == 0 else f'{v:.0%}' for v in c.strength]
+    x = np.arange(len(lab)); w = 0.36; fig, ax = plt.subplots(figsize=(9, 3.6))
+    for off, d, col, name in ((-w / 2, c, BLUE, 'peeking at the next bar (share of trades)'),
+                              (w / 2, f, ORANGE, 'optimistic fills (share of the way to the bar\'s best price)')):
+        ax.bar(x + off, 100 * d.detected, width=w - 0.04, color=col, label=name)
+        for xi, v in zip(x + off, d.detected):
+            ax.annotate(f'{v:.0%}', (xi, 100 * v), xytext=(0, 3), textcoords='offset points', ha='center', fontsize=8, color=INK)
+    ax.axhline(80, color=INK2, lw=1, ls='--'); ax.annotate('reliable (80%)', (-0.5, 80), xytext=(2, 3), textcoords='offset points', ha='left', fontsize=8, color=INK2)
+    ax.set_xticks(x, lab); ax.set_ylim(0, 115); ax.set_ylabel('caught in % of tests', color=INK2)
+    ax.set_xlabel('size of the planted bug ("none" = false-alarm rate)', color=INK2); _style(ax); ax.grid(False)
+    fig.legend(loc='lower center', ncol=2, frameon=False, fontsize=8)
     ax.set_title('2  How small a bug would this catch?', loc='left', fontsize=12, color=INK)
-    fig.tight_layout(); fig.savefig(path, dpi=130); plt.close(fig)
+    fig.tight_layout(rect=(0, 0.07, 1, 1)); fig.savefig(path, dpi=130); plt.close(fig)
 
 
-def sensitivity_text(curve):
-    lim = curve.attrs['limit']; c = curve.set_index('strength')
-    head = ('**Only big leaks are caught reliably.** A leak on every trade is caught' if lim == 1 else
-            '**Even a leak on every trade is not caught reliably here.** Use more data' if not lim == lim else
-            f'**Leaks on {lim:.0%} of trades or more are caught reliably.** Those are caught')
-    return (head + f' in at least 80% of tests; a leak on 10% of trades is caught {c.detected.get(0.1, np.nan):.0%} of the time. '
-            f'With no leak, the test raised a false alarm {c.detected.get(0.0, 0):.0%} of the time. So a clean verdict above '
-            'rules out large leaks only: a small one could still be hiding.')
+def _limit(lim, what, full):
+    return (f'only {full}' if lim == 1 else f'none: even {full} is not caught reliably' if not lim == lim else f'{what} of {lim:.0%} or more')
 
 
-def fingerprint_chart(p, path):
+def sensitivity_text(curve, fcurve):
+    c, f = curve.set_index('strength'), fcurve.set_index('strength')
+    return (f'- **Peeking at the next bar:** caught reliably for {_limit(curve.attrs["limit"], "a leak on a share of trades", "a leak on every trade")}; '
+            f'a leak on 10% of trades is caught {c.detected.get(0.1, np.nan):.0%} of the time.\n'
+            f'- **Optimistic fills inside the bar** (the fill audit only sees fills outside it): caught reliably for '
+            f'{_limit(fcurve.attrs["limit"], "fills moved toward the bar\'s best price by", "best-case fills (every fill at the best price)")}; '
+            f'fills moved 10% of the way are caught {f.detected.get(0.1, np.nan):.0%} of the time.\n'
+            f'- **False alarms** with nothing planted: {c.detected.get(0.0, 0):.0%} and {f.detected.get(0.0, 0):.0%}.\n\n'
+            'So a clean verdict in section 1 rules out bugs of these sizes and larger. Smaller ones could still be hiding.')
+
+
+def fingerprint_chart(p, mkt, path):
     plt = _plt(); t = p.set_index('trait'); traits = list(PLAIN)[::-1]; z = t.z_sharpe.reindex(traits).astype(float)
     fig, ax = plt.subplots(figsize=(9, 3.6))
     ax.axvspan(-2, 2, color=GRID, zorder=0); ax.annotate('within noise', (0, -0.62), ha='center', va='center', fontsize=8, color=INK2); ax.set_ylim(-0.8, len(traits) - 0.5)
@@ -92,8 +103,8 @@ def fingerprint_chart(p, path):
         ax.annotate(f'{v:+.1f}', (v, y), xytext=(4 if v >= 0 else -4, 0), textcoords='offset points', ha='left' if v >= 0 else 'right', va='center', fontsize=9, color=INK)
     ax.set_yticks(range(len(traits)), [f'{tr}\n({PLAIN[tr]})' for tr in traits], fontsize=9, color=INK)
     lim = max(4, np.nanmax(np.abs(z)) * 1.25); ax.set_xlim(-lim, lim); ax.axvline(0, color=INK2, lw=0.8)
-    ax.set_xlabel('effect on Sharpe when the trait is turned up (z; beyond ±2 = real, not noise)    ← hurts      helps →', color=INK2); _style(ax)
-    ax.set_title('3  What does the strategy depend on?', loc='left', fontsize=12, color=INK)
+    ax.set_xlabel('effect on Sharpe when the trait is turned up (z; beyond ±2 = unlikely to be noise)    ← hurts      helps →', color=INK2); _style(ax)
+    ax.set_title(f'3  What does the strategy depend on?   (synthetic copies of {mkt})', loc='left', fontsize=12, color=INK)
     fig.tight_layout(); fig.savefig(path, dpi=130); plt.close(fig)
 
 
@@ -111,7 +122,8 @@ def fingerprint_text(p, name, lib):
         import fingerprint as F
         s = F.similarity(lib)[name].drop(name).sort_values(ascending=False); tm = lib.set_index('strategy').template
         out.append('- Closest strategies in the library (similarity from +1 = same bet to −1 = opposite bet): ' + ', '.join(
-            f'{k} {v:+.2f}' + ('' if tm[k] == tm[name] else ' (other bar size: rough)') for k, v in s.items()) + '.')
+            f'{k} {v:+.2f}' + ('' if tm[k] == tm[name] else ' (other bar size: rough)') for k, v in s.items()) + '. The library scores '
+            'every strategy on a fixed reference market, so its numbers can differ a little from the bars above.')
     return '\n'.join(out)
 
 
@@ -119,25 +131,26 @@ def strange_text(t):
     al = t[(t.kind == 'diagnosis') & (t.trades >= 30)].dropna(subset=['sharpe'])
     if not len(al): return 'No natural-signal markets were available for this run (run `python -I aliens.py fetch`).'
     b, w = al.loc[al.sharpe.idxmax()], al.loc[al.sharpe.idxmin()]
-    return (f'Best natural signal: {b.market.replace("alien: ", "")} (Sharpe {b.sharpe:+.2f}); worst: '
-            f'{w.market.replace("alien: ", "")} (Sharpe {w.sharpe:+.2f}). Profit or loss here is not a bug: these signals '
+    return (f'Highest Sharpe on a natural signal: {b.market.replace("alien: ", "")} ({b.sharpe:+.2f}); lowest: '
+            f'{w.market.replace("alien: ", "")} ({w.sharpe:+.2f}). Profit or loss here is not a bug: these signals '
             'have real structure. They show where the strategy could break that the dials don\'t cover.')
 
 
-def write(key, title, mkt, res, curve, p, t, out):
+def write(key, title, mkt, res, curve, fcurve, p, t, out):
     out = pathlib.Path(out); lp = out / 'fingerprints.csv'; lib = pd.read_csv(lp) if lp.exists() else None
-    honest_chart(res, out / f'report_{key}_1_honest.png'); sensitivity_chart(curve, out / f'report_{key}_2_sensitivity.png')
-    fingerprint_chart(p, out / f'report_{key}_3_fingerprint.png')
+    honest_chart(res, out / f'report_{key}_1_honest.png'); sensitivity_chart(curve, fcurve, out / f'report_{key}_2_sensitivity.png')
+    fingerprint_chart(p, mkt, out / f'report_{key}_3_fingerprint.png')
     md = [f'# {title}', f'Tested on {mkt}. Detailed numbers: [dna_{key}.md](dna_{key}.md).', '',
           '## 1  Is the code honest?', f'![honest](report_{key}_1_honest.png)', '',
           '*How to read it:* each dot is one market where profit is impossible (a random walk, or your own bars shuffled). '
           'An honest strategy\'s dots sit around the dashed zero line, like random entries. The orange dots are the same '
           'strategy with a leak planted on purpose: they should stand far to the right. Your strategy\'s dots can spread wider than random entries (it holds trades longer); what matters is that its averages (black lines) sit at zero.', '', honest_text(res), '',
           '## 2  How small a bug would this catch?', f'![sensitivity](report_{key}_2_sensitivity.png)', '',
-          '*How to read it:* each bar is a leak of a given size planted on purpose, and how often the test caught it. '
-          'Bars above the dashed line are caught reliably. The "none" bar is the false-alarm rate.', '', sensitivity_text(curve), '',
+          '*How to read it:* two kinds of bug are planted on purpose at five sizes, on fresh random walks, and each bar shows '
+          'how often the null test caught it. Bars above the dashed line are caught reliably. The "none" bars are the false-alarm rate.', '', sensitivity_text(curve, fcurve), '',
           '## 3  What does the strategy depend on?', f'![fingerprint](report_{key}_3_fingerprint.png)', '',
-          '*How to read it:* each bar turns up one market trait in a synthetic market and measures the change in Sharpe. '
+          '*How to read it:* each bar turns up one market trait in a synthetic copy of the test market (same calendar and '
+          'volatility) and measures the change in Sharpe against the plain random walk. '
           'Blue = the trait helps, orange = it hurts, grey (inside the shaded band) = noise. This shows what the strategy '
           'needs from a market, not whether real markets will give it that.', '', fingerprint_text(p, key, lib), '',
           '## 4  How does it behave on strange markets?', f'![dials and natural signals](dna_{key}.png)', '',
