@@ -14,6 +14,16 @@ real data: 91 trades, mean R +0.283 (net of cost 0.0)
 VERDICT: CLEAN: no profit where none can exist (honest code - says nothing about an edge)
 detection curve, lookahead (5 sets x 20 random walks, alpha 0.0100; strength = share of trades that know the next bar): 1: 100% (+0.707 R) | 0.3: 40% (+0.114 R) | 0.1: 0% (+0.037 R) | 0.03: 0% (+0.009 R) | 0: 0% (+0.000 R) -> caught in >= 80% of sets down to strength 1
 detection curve, fill (5 sets x 20 random walks, alpha 0.0100; strength = share of the way from each fill to the bar's best price): 1: 100% (+1.010 R) | 0.3: 100% (+0.303 R) | 0.1: 60% (+0.101 R) | 0.03: 0% (+0.030 R) | 0: 0% (+0.000 R) -> caught in >= 80% of sets down to strength 0.3
+  sweep n 2, lo 5: random walk -0.030 (p 0.848), shuffled +0.012 (p 0.408) -> CLEAN
+  sweep n 2, lo 10: random walk -0.048 (p 0.966), shuffled +0.006 (p 0.451) -> CLEAN
+  sweep n 2, lo 20: random walk -0.027 (p 0.949), shuffled -0.030 (p 0.771) -> CLEAN
+  sweep n 3, lo 5: random walk -0.052 (p 0.682), shuffled +0.014 (p 0.453) -> CLEAN
+  sweep n 3, lo 10: random walk -0.040 (p 0.833), shuffled -0.010 (p 0.556) -> CLEAN
+  sweep n 3, lo 20: random walk -0.040 (p 0.909), shuffled -0.004 (p 0.532) -> CLEAN
+  sweep n 4, lo 5: random walk -0.021 (p 0.533), shuffled -0.001 (p 0.501) -> CLEAN
+  sweep n 4, lo 10: random walk -0.047 (p 0.684), shuffled -0.011 (p 0.551) -> CLEAN
+  sweep n 4, lo 20: random walk -0.024 (p 0.766), shuffled +0.025 (p 0.334) -> CLEAN
+sweep: 9 settings, all CLEAN
 ```
 
 ## Strategy DNA (compounded Sharpe and max drawdown as in the profile; gross R per trade for comparison with check(); dials: mean of 5 seeds, trades pooled)

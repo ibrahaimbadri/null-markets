@@ -21,10 +21,10 @@ from testcases import ma
 
 
 
-def donchian(df, delay=0):
-    tr, _ = S.donchian(*(df[x].values for x in ('open', 'high', 'low', 'close')), delay=delay); return [t[:6] for t in tr]
-def emacross(df, delay=0): return S.emacross(*(df[x].values for x in ('open', 'high', 'low', 'close', 'volume')), df.time.values, delay=delay)
-def rsi2(df, delay=0): return S.rsi2(*(df[x].values for x in ('open', 'high', 'low', 'close')), delay=delay)
+def donchian(df, delay=0, **k):
+    tr, _ = S.donchian(*(df[x].values for x in ('open', 'high', 'low', 'close')), delay=delay, **k); return [t[:6] for t in tr]
+def emacross(df, delay=0, **k): return S.emacross(*(df[x].values for x in ('open', 'high', 'low', 'close', 'volume')), df.time.values, delay=delay, **k)
+def rsi2(df, delay=0, **k): return S.rsi2(*(df[x].values for x in ('open', 'high', 'low', 'close')), delay=delay, **k)
 
 
 BTC15 = lambda: A.real('BTC 15m')
@@ -32,6 +32,15 @@ STRATS = {'ma': (lambda df, delay=0: ma(df, delay), BTC15, 'MA crossover 20/80, 
           'donchian': (donchian, lambda: A.real('BTC 4h'), 'Donchian 20/10 + EMA200, long only (port)', 'BTC 4h 2019-26'),
           'rsi2': (rsi2, lambda: A.real('SPY daily'), 'RSI2 pullback (port)', 'SPY daily 2013-22'),
           'emacross': (emacross, BTC15, 'EMACross 13/26 + MACD + volume (port)', 'BTC 15m, 20000 bars to 2026-11')}
+# Parameter sweeps on the null markets (nullmarkets.sweep): make(**params) -> strategy, the grid, and the default setting.
+# EMACross keeps its ratios: slow = 2 x fast, target = 2 x stop. The note explains the parameters in the report.
+SWEEPS = {'ma': (lambda fast, slow: (lambda df, delay=0: ma(df, delay, fast=fast, slow=slow)), {'fast': (10, 20, 30), 'slow': (50, 80, 120)}, 'fast 20, slow 80', 'fast and slow = the two moving-average lengths in bars.'),
+          'donchian': (lambda entry, exit: (lambda df, delay=0: donchian(df, delay, entry=entry, exit=exit)), {'entry': (10, 20, 40), 'exit': (5, 10, 20)}, 'entry 20, exit 10', 'entry = the breakout channel length in bars, exit = the exit channel length.'),
+          'emacross': (lambda fast, stop_k: (lambda df, delay=0: emacross(df, delay, fast=fast, slow=2 * fast, stop_k=stop_k, tgt_k=2 * stop_k)),
+                       {'fast': (8, 13, 21), 'stop_k': (0.5, 1.0, 2.0)}, 'fast 13, stop_k 1',
+                       'fast = the fast EMA (the slow one is always twice as long); stop_k = the stop distance in ATRs (the target is always twice as far).'),
+          'rsi2': (lambda n, lo: (lambda df, delay=0: rsi2(df, delay, n=n, lo=lo)), {'n': (2, 3, 4), 'lo': (5, 10, 20)}, 'n 2, lo 10',
+                   'n = the RSI length in bars; lo = the oversold level for longs (shorts use 100 - lo).')}
 PERSIST = (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7); CYCLES = (0.5, 1.0, 2.0, 4.0)
 TAILS = (10, 25, 50, 75)   # crash-gap dial: excess-kurtosis targets, out to the profile's dose
 
@@ -228,6 +237,7 @@ def main():
     res = N.check(strat, real, f'{title} on {mkt}', seeds=g.seeds, dial_seeds=g.dial_seeds, log=log)   # the verdict, unchanged
     curve = N.detection_curve(strat, real, seeds=g.seeds, log=log)   # what size of leak a CLEAN verdict rules out
     fcurve = N.detection_curve(strat, real, seeds=g.seeds, kind='fill', log=log)   # and what size of optimistic fill
+    mk, grid, default, note = SWEEPS[g.strategy]; sw = N.sweep(mk, grid, real, seeds=g.seeds, log=log)   # the code at every setting
     ann = np.sqrt(len(real) / ((real.time.iloc[-1] - real.time.iloc[0]).days / 365.25))
     rows = [dict(market=f'real: {mkt}', kind='information', **run(strat, real, ann), **A.fingerprint(real.close.values))]
     for H in PERSIST:
@@ -275,7 +285,7 @@ def main():
     (out / f'dna_{g.strategy}.md').write_text(f'# Strategy DNA: {title}\n\n```\n' + '\n'.join(lines[:k]) + '\n```\n'
                                              + '\n'.join(lines[k:]) + '\n', encoding='utf-8')
     t.to_csv(out / f'dna_{g.strategy}.csv', index=False, float_format='%.5g'); chart(t, res, title, mkt, out / f'dna_{g.strategy}.png', g.dial_seeds)
-    R.write(g.strategy, title, mkt, res, curve, fcurve, p, t, out)
+    R.write(g.strategy, title, mkt, res, curve, fcurve, p, t, out, sw, default, note)
     print(f'wrote {out / f"dna_{g.strategy}.md"} and .png')
 
 

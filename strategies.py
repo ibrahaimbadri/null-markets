@@ -34,12 +34,12 @@ def ny_minutes(t):
 
 
 # ---------------------------------------------------------------- Donchian (equity simulation, as the author's run_backtest)
-def donchian(o, h, l, c, t=None, fee=0.001, capital=10_000.0, start=0, breaker=True, delay=0, peek=False, gate=None):
+def donchian(o, h, l, c, t=None, fee=0.001, capital=10_000.0, start=0, breaker=True, delay=0, peek=False, gate=None, entry=20, exit=10):
     """Returns (trades, equity). trades: (entry_i, exit_i, +1, entry_px, exit_px, atr_at_entry, net_return_pct).
     delay=1 enters/exits one bar later at that bar's close (delay test); peek=True plants a lookahead (enters only if the
     NEXT close is higher) - a positive control that the tester must flag."""
-    n = len(c); e200 = ema(c, 200); ent = pd.Series(c).rolling(20, min_periods=20).max().shift(1).values
-    exi = pd.Series(c).rolling(10, min_periods=10).min().values; a = atr(h, l, c, 14)
+    n = len(c); e200 = ema(c, 200); ent = pd.Series(c).rolling(entry, min_periods=entry).max().shift(1).values
+    exi = pd.Series(c).rolling(exit, min_periods=exit).min().values; a = atr(h, l, c, 14)
     cash, qty, inpos, peak, paused, seen_below = capital, 0.0, False, capital, False, False
     out, eq = [], np.empty(n); hc = 0.0; pend = None
     for i in range(n):
@@ -101,15 +101,15 @@ def _run(sig, exit_fn, o, h, l, c, a, stop_k=None, tgt_k=None, delay=0, flat_at=
     return out
 
 
-def emacross(o, h, l, c, v, t, delay=0, peek=False, gate=None):
-    f, s = ema(c, 13), ema(c, 26); macd = ema(c, 12) - ema(c, 26); vs = pd.Series(v).rolling(20).mean().values
+def emacross(o, h, l, c, v, t, delay=0, peek=False, gate=None, fast=13, slow=26, stop_k=1.0, tgt_k=2.0):
+    f, s = ema(c, fast), ema(c, slow); macd = ema(c, 12) - ema(c, 26); vs = pd.Series(v).rolling(20).mean().values
     up = (f > s) & (np.r_[False, f[:-1] <= s[:-1]]); dn = (f < s) & (np.r_[False, f[:-1] >= s[:-1]])
     m = ny_minutes(t); sess = (m >= 570) & (m < 960); a = atr(h, l, c)
     sig = np.where(up & (macd > 0) & (v > vs) & sess, 1, np.where(dn & (macd < 0) & (v > vs) & sess, -1, 0)); sig[:50] = 0
     if peek: sig = _peek(sig, o, c)
     if gate is not None: sig = np.where(gate, sig, 0)
     flat = m >= 960
-    return _run(sig, lambda j, d: False, o, h, l, c, a, stop_k=1.0, tgt_k=2.0, delay=delay, flat_at=flat)
+    return _run(sig, lambda j, d: False, o, h, l, c, a, stop_k=stop_k, tgt_k=tgt_k, delay=delay, flat_at=flat)
 
 
 def rsi(c, n=2):  # NinjaTrader RSI(period, smooth=1): Wilder average of up/down moves
@@ -118,9 +118,9 @@ def rsi(c, n=2):  # NinjaTrader RSI(period, smooth=1): Wilder average of up/down
     with np.errstate(divide='ignore', invalid='ignore'): return np.where(dn == 0, 100.0, 100 - 100 / (1 + up / dn))
 
 
-def rsi2(o, h, l, c, v=None, t=None, delay=0, peek=False, gate=None):
-    s5 = pd.Series(c).rolling(5).mean().values; s200 = pd.Series(c).rolling(200).mean().values; r = rsi(c, 2); a = atr(h, l, c)
-    sig = np.where((c > s200) & (c < s5) & (r < 10), 1, np.where((c < s200) & (c > s5) & (r > 90), -1, 0)); sig[:200] = 0
+def rsi2(o, h, l, c, v=None, t=None, delay=0, peek=False, gate=None, n=2, lo=10, exit_ma=5):
+    s5 = pd.Series(c).rolling(exit_ma).mean().values; s200 = pd.Series(c).rolling(200).mean().values; r = rsi(c, n); a = atr(h, l, c)
+    sig = np.where((c > s200) & (c < s5) & (r < lo), 1, np.where((c < s200) & (c > s5) & (r > 100 - lo), -1, 0)); sig[:200] = 0
     if peek: sig = _peek(sig, o, c)
     if gate is not None: sig = np.where(gate, sig, 0)
     ex = lambda j, d: (c[j] > s5[j]) if d > 0 else (c[j] < s5[j])

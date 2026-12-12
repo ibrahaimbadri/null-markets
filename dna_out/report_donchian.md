@@ -38,6 +38,13 @@ In short, this strategy is a **trend follower**.
 
 Highest Sharpe on a natural signal: river (+1.06); lowest: tides (-20.71). Profit or loss here is not a bug: these signals have real structure. They show where the strategy could break that the dials don't cover.
 
+## 5  Does it stay honest at other settings?
+![sweep](report_donchian_5_sweep.png)
+
+*How to read it:* each row is one parameter setting, run on the same impossible markets as section 1 (circles: random walks; squares: your bars shuffled). An honest setting sits on the dashed zero line within its error bars. The test is stricter per setting because it checks many settings at once. A setting with few trades per market has wide error bars: its CLEAN is weak evidence. entry = the breakout channel length in bars, exit = the exit channel length.
+
+**No setting-specific bug.** All 9 settings passed the truncation test and the fill audit and earned about zero on both null markets. This tests the code at each setting; it says nothing about which setting trades best.
+
 ---
 Sections 3 and 4 are diagnosis only and never change the verdict in section 1.
 Sources: Weather data: Open-Meteo.com (ERA5 reanalysis, CC BY 4.0), Phoenix AZ 2016-2025 | NOAA CO-OPS station 8410140 Eastport ME, 6-minute water level 2023-2024 (public domain) | US EIA Hourly Electric Grid Monitor, Lower-48 demand (public domain) | USGS 02336300 Peachtree Creek at Atlanta GA, 15-minute discharge 2023-2024 (public domain) | IU network (GSN, Albuquerque Seismological Laboratory/USGS), ANMO VHZ 2024, via EarthScope FDSN; doi:10.7914/SN/IU

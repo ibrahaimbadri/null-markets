@@ -21,6 +21,8 @@ detection_curve(strat, real_df): how weak a planted lookahead the null test stil
 (strength = share of trades that know the next bar; strength 0 = the false-alarm rate). A CLEAN verdict rules out leaks
 down to that strength, not smaller ones. kind='fill' does the same for optimistic fills inside the bar (strength = share
 of the way to the bar's best price), which the fill audit cannot see.
+sweep(make, grid, real_df): the truncation, fill and null checks at every setting of a parameter grid (a bug that only
+appears at some settings), with alpha split over the settings. Tests the code; does not pick a best setting.
 Verdict: BUG (truncation/fills) | TESTER INVALID (negative control failed) | INCONCLUSIVE (no power, or a result that did
 not repeat) | BUG SUSPECTED (profit on pure chance, twice) | CLEAN. CLEAN means honest code, not an edge.
 
@@ -214,6 +216,43 @@ def detection_curve(strat, real, strengths=(1.0, 0.3, 0.1, 0.03, 0.0), reps=5, s
     log(f'detection curve, {kind} ({reps} sets x {seeds} random walks, alpha {A:.4f}; strength = {what}): ' + ' | '.join(f'{r.strength:g}: {r.detected:.0%} (+{r.R_lift:.3f} R)' for r in t.itertuples())
         + f' -> caught in >= 80% of sets down to strength {t.attrs["limit"]:g}')
     return t
+
+
+
+def sweep(make, grid, real, seeds=20, alpha=0.01, log=print):
+    """The code checks across a parameter grid, not only at the default. make(**params) -> strat(df, delay=0); grid: dict
+    name -> values (every combination is run). Per setting: truncation and fill audit on the real data, and the mean R
+    on `seeds` random walks and `seeds` shuffled real bars (the same series for every setting, so settings compare
+    fairly). Significance is split over settings x 2 nulls (Bonferroni); a flagged setting is rerun on fresh seeds of the
+    null that fired before it counts. Tests the code at every setting; does NOT pick a best setting.
+    Returns a DataFrame, one row per setting: params, status (CLEAN / BUG / BUG SUSPECTED / INCONCLUSIVE), and per null
+    the mean R, its standard error and p. t.attrs['summary'] is one line."""
+    import itertools
+    combos = [dict(zip(grid, v)) for v in itertools.product(*grid.values())]; A = alpha / (2 * len(combos))
+    nulls = {'random walk': lambda s: synth(real, 0.5, s), 'shuffled bars': lambda s: shuffle_slots(real, s)}
+    series = {k: [mk(s) for s in range(seeds)] for k, mk in nulls.items()}   # built once, shared by every setting
+    def mean_r(st, dfs, count=None):
+        rs = [rvals(df, st(df)) for df in dfs]
+        if count is not None: count.append(np.mean([len(r) for r in rs]))
+        return np.array([np.mean(r) if len(r) else np.nan for r in rs])
+    rows = []
+    for prm in combos:
+        st = make(**prm); tr = st(real); row = dict(prm, setting=', '.join(f'{k} {v:g}' for k, v in prm.items()),
+                                                     truncation=bool(truncation(st, real)), fills_bad=fill_audit(real, tr))
+        fired = []; cnt = []
+        for k, dfs in series.items():
+            m = mean_r(st, dfs, cnt if k == 'random walk' else None); f = m[np.isfinite(m)]; p = _p_pos(m)
+            row.update({f'{k} R': np.nanmean(m), f'{k} se': f.std(ddof=1) / np.sqrt(len(f)) if len(f) > 2 else np.nan, f'{k} p': p})
+            if p < A: fired.append(k)
+        rep = [_p_pos(mean_r(st, [nulls[k](1000 + s) for s in range(seeds)])) for k in fired]; row['trades_per_market'] = cnt[0]
+        row['status'] = ('BUG' if row['truncation'] or row['fills_bad'] else 'BUG SUSPECTED' if any(r < A for r in rep)
+                         else 'INCONCLUSIVE' if fired else 'CLEAN')
+        rows.append(row); log(f'  sweep {row["setting"]}: random walk {row["random walk R"]:+.3f} (p {row["random walk p"]:.3f}), shuffled '
+                              f'{row["shuffled bars R"]:+.3f} (p {row["shuffled bars p"]:.3f}) -> {row["status"]}')
+    t = pd.DataFrame(rows); bad = t[t.status != 'CLEAN']
+    t.attrs['summary'] = (f'sweep: {len(t)} settings, all CLEAN' if not len(bad) else
+                          f'sweep: {len(bad)} of {len(t)} settings not CLEAN: ' + '; '.join(f'{r.setting} {r.status}' for r in bad.itertuples()))
+    log(t.attrs['summary']); return t
 
 
 # ------------------------------------------------------------------------------------------------------------ checks

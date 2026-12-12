@@ -127,6 +127,39 @@ def fingerprint_text(p, name, lib):
     return '\n'.join(out)
 
 
+def sweep_chart(sw, default, path):
+    plt = _plt(); t = sw.reset_index(drop=True); y = np.arange(len(t))[::-1]
+    fig, ax = plt.subplots(figsize=(9, 0.42 * len(t) + 1.8))
+    for k, mk, off in (('random walk', 'o', 0.12), ('shuffled bars', 's', -0.12)):
+        bad = (t.status != 'CLEAN').values
+        for sel, col in ((~bad, BLUE), (bad, ORANGE)):
+            if sel.any():
+                ax.errorbar(t[f'{k} R'][sel], y[sel] + off, xerr=2 * t[f'{k} se'][sel], fmt=mk, color=col, ms=6, lw=1, capsize=0,
+                            mfc=col if mk == 'o' else 'white', mec=col, mew=1.5, zorder=3)
+    ax.axvline(0, color=INK2, lw=1, ls='--', zorder=1)
+    ax.set_yticks(y, [f'{r.setting}' + ('  (default)' if r.setting == default else '') + f'  [{r.trades_per_market:.0f} trades/market]' + ('' if r.status == 'CLEAN' else f'  - {r.status}')
+                      for r in t.itertuples()], fontsize=9, color=INK)
+    for lbl in ax.get_yticklabels():
+        if '(default)' in lbl.get_text(): lbl.set_fontweight('bold')
+    ax.set_xlabel('average profit per trade on impossible markets (R)\nbars = ±2 standard errors', color=INK2); _style(ax)
+    ax.errorbar([], [], xerr=[], fmt='o', color=BLUE, label='random walks'); ax.errorbar([], [], xerr=[], fmt='s', color=BLUE, mfc='white', mew=1.5, label='your bars, shuffled')
+    if (t.status != 'CLEAN').any(): ax.scatter([], [], color=ORANGE, label='setting not CLEAN')
+    fig.legend(loc='lower center', ncol=3, frameon=False, fontsize=8)
+    n_ok = (t.status == 'CLEAN').sum()
+    ax.set_title(f'5  Does it stay honest at other settings?   {n_ok} of {len(t)} CLEAN', loc='left', fontsize=12, color=INK)
+    fig.tight_layout(rect=(0, 0.06, 1, 1)); fig.savefig(path, dpi=130); plt.close(fig)
+
+
+def sweep_text(sw):
+    bad = sw[sw.status != 'CLEAN']
+    if not len(bad):
+        return (f'**No setting-specific bug.** All {len(sw)} settings passed the truncation test and the fill audit and earned about '
+                'zero on both null markets. This tests the code at each setting; it says nothing about which setting trades best.')
+    return ('**Some settings need a look:** ' + '; '.join(f'{r.setting}: {r.status}' for r in bad.itertuples()) +
+            '. BUG = look-ahead or impossible fills at that setting; BUG SUSPECTED = profit on impossible markets, twice; '
+            'INCONCLUSIVE = profit once that did not repeat on fresh markets (most likely luck).')
+
+
 def strange_text(t):
     al = t[(t.kind == 'diagnosis') & (t.trades >= 30)].dropna(subset=['sharpe'])
     if not len(al): return 'No natural-signal markets were available for this run (run `python -I aliens.py fetch`).'
@@ -136,10 +169,11 @@ def strange_text(t):
             'have real structure. They show where the strategy could break that the dials don\'t cover.')
 
 
-def write(key, title, mkt, res, curve, fcurve, p, t, out):
+def write(key, title, mkt, res, curve, fcurve, p, t, out, sw=None, default=None, sweep_note=''):
     out = pathlib.Path(out); lp = out / 'fingerprints.csv'; lib = pd.read_csv(lp) if lp.exists() else None
     honest_chart(res, out / f'report_{key}_1_honest.png'); sensitivity_chart(curve, fcurve, out / f'report_{key}_2_sensitivity.png')
     fingerprint_chart(p, mkt, out / f'report_{key}_3_fingerprint.png')
+    if sw is not None: sweep_chart(sw, default, out / f'report_{key}_5_sweep.png')
     md = [f'# {title}', f'Tested on {mkt}. Detailed numbers: [dna_{key}.md](dna_{key}.md).', '',
           '## 1  Is the code honest?', f'![honest](report_{key}_1_honest.png)', '',
           '*How to read it:* each dot is one market where profit is impossible (a random walk, or your own bars shuffled). '
@@ -157,5 +191,10 @@ def write(key, title, mkt, res, curve, fcurve, p, t, out):
           '*How to read it:* the blue line is a synthetic market with one trait turned up step by step; the orange dots are '
           'natural signals (weather, tides, rivers, earthquakes) placed at their measured trait. A dot on the line means '
           'that trait explains its result; a dot far off it means something else does.', '', strange_text(t), '',
+          *(['## 5  Does it stay honest at other settings?', f'![sweep](report_{key}_5_sweep.png)', '',
+             '*How to read it:* each row is one parameter setting, run on the same impossible markets as section 1 (circles: '
+             'random walks; squares: your bars shuffled). An honest setting sits on the dashed zero line within its error bars. '
+             'The test is stricter per setting because it checks many settings at once. A setting with few trades per market '
+             'has wide error bars: its CLEAN is weak evidence.' + (f' {sweep_note}' if sweep_note else ''), '', sweep_text(sw), ''] if sw is not None else []),
           '---', 'Sections 3 and 4 are diagnosis only and never change the verdict in section 1.', f'Sources: {A.CREDITS}']
     (out / f'report_{key}.md').write_text('\n'.join(md) + '\n', encoding='utf-8')

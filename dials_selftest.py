@@ -12,6 +12,7 @@ ONE trait and hold the rest; the builder must never invent readings.
              and a planted lookahead still earns on it
   curve      graded planted lookahead: full leak always caught, none at strength 0, detection falls with strength
   fills      the fill audit trips on one fill 0.001% outside its bar; optimistic in-bar fills (audit-blind) get their own curve
+  sweep      a bug planted at one parameter setting is flagged at that setting only
   builder    highs/lows = actual extreme readings; too few readings per candle refused (no interpolation); gaps dropped;
              price = level (not cumulative changes), positive, per-bar std = the reference market's
 usage: python dials_selftest.py"""
@@ -188,5 +189,13 @@ cf = N.detection_curve(alt, cr, reps=4, kind='fill', log=lambda x: None).set_ind
 expect('fill curve: best-case fills always caught, no false alarms at 0, detection and R lift fall with strength',
        cf.detected[1.0] == 1 and cf.detected[0.0] == 0 and (cf.sort_index().detected.diff().dropna() >= 0).all()
        and (cf.sort_index().R_lift.diff().dropna() > 0).all(), ' | '.join(f'{f:g}: {r.detected:.0%}' for f, r in cf.iterrows()))
+
+# ---------------------------------------------------------------- parameter sweep: bugs that only appear at some settings
+from testcases import ma
+sw = N.sweep(lambda fast, slow: (lambda df, delay=0: ma(df, delay, fast=fast, slow=slow, fill='best' if (fast, slow) == (10, 80) else 'open', centered=(fast, slow) == (20, 120))),
+             {'fast': (10, 20), 'slow': (80, 120)}, N.synth(A.tmpl(20000, '1h'), 0.5, 5, sig=0.004), log=lambda x: None).set_index('setting')
+expect('sweep: best-case fills planted only at 10/80 and a centred average only at 20/120 are flagged exactly there',
+       sw.status.to_dict() == {'fast 10, slow 80': 'BUG SUSPECTED', 'fast 10, slow 120': 'CLEAN', 'fast 20, slow 80': 'CLEAN',
+                               'fast 20, slow 120': 'BUG'}, str(sw.status.to_dict()))
 
 print('\nDIALS SELFTEST', 'PASSED' if ok else 'FAILED'); raise SystemExit(0 if ok else 1)

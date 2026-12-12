@@ -11,9 +11,9 @@ flow and seismic signals show what the code does on real, exaggerated pathologie
 *One run of `dna.py`: the RSI2 strategy is CLEAN on the null markets. It earns in choppy, mean-reverting markets (left
 panel, H < 0.5), bleeds in trends, and loses on tides and seismic signals.*
 
-**New here? Start with a one-page report.** Each answers four questions with a chart and a plain-English sentence:
-is the code honest, how small a bug would the test catch, what the strategy depends on, and how it behaves on
-strange markets. [MA crossover](dna_out/report_ma.md) · [EMACross](dna_out/report_emacross.md) ·
+**New here? Start with a one-page report.** Each answers five questions with a chart and a plain-English sentence:
+is the code honest, how small a bug would the test catch, what the strategy depends on, how it behaves on strange
+markets, and whether it stays honest at other parameter settings. [MA crossover](dna_out/report_ma.md) · [EMACross](dna_out/report_emacross.md) ·
 [Donchian](dna_out/report_donchian.md) · [RSI2](dna_out/report_rsi2.md). `python dna.py <strategy>` writes one.
 
 ## Quickstart
@@ -123,6 +123,10 @@ The test used 48 pooled 500-bar windows and 10 asset-halves (BTC since 2014).
 
   Random entries must come out at zero on both generators, or the verdict is TESTER INVALID. Black-box packs
   (`blackbox.py`) don't include the second generator yet.
+- **Parameter sweep** (`sweep(make, grid, real_df)`): the truncation test, the fill audit and the null test at every
+  setting of a parameter grid, with alpha split over the settings and a fresh-seed rerun for any flag. It catches bugs
+  that only appear at some settings. It tests the code; it does not pick a best setting. A bigger grid needs more data,
+  because each setting gets a stricter threshold.
 - **Delay test:** entries one bar later.
 - **Detection curve** (`detection_curve()`, separate from the verdict): the planted look-ahead at five strengths, from
   every trade knowing the next bar down to 3% of trades and none. Each strength is scored on 5 fresh sets of 20 random
@@ -313,6 +317,9 @@ Both tests run the same two checks:
   on 10% of trades are never caught. Optimistic fills are caught sooner, because they touch every trade: fills moved
   30% of the way to the bar's best price are always caught, and 10% only for Donchian. Noisy per-trade results hide
   small bugs, so read section 2 of each report before quoting a CLEAN.
+- **The truncation test checks two cut points.** A look-ahead that happens to change no trade that closed shortly before
+  either cut passes it. The sweep self-test hit this once, when a second planted bug thinned the trades near the cuts.
+  The null test and the detection curve are the other lines of defence.
 - **A pass means honest code, not an edge.** This applies to every part of the tester. The verdict also can't see
   process leaks: tuning on the test period, picking assets after the fact, or choosing a training window with hindsight.
 - **Alien markets and dials are diagnosis only.** They have real structure, so profit or loss on them is not a bug, and
@@ -379,25 +386,30 @@ Both tests run the same two checks:
 </details>
 
 ## Roadmap
-Planned, in order:
-1. **Parameter sweeps on the null markets.** Every parameter setting must earn about zero on a null market, not only
+In order. Finished items stay on the list, struck out, with where to find them.
+1. ~~**A detection curve.** The planted-lookahead control was full-strength, so a CLEAN verdict only ruled out a leak
+   that large. Plant weaker leaks and report how often each is caught.~~ **Done:** `detection_curve()`, section 2 of
+   every report.
+2. ~~**Graded fill and delay controls.** Plant a known small violation in the fill audit and the delay test and check
+   that it trips.~~ **Done for fills:** the audit trips on one fill 0.001% outside its bar, and optimistic fills
+   inside the bar (which it can't see) have their own curve, `detection_curve(kind='fill')`. **Dropped for delay:**
+   the delay test runs on the null markets, where any profit at lag 0 is already caught by the null test, so a
+   planted delay bug would only re-measure the null test. A lag curve on real data (does the edge fade smoothly or
+   fall off a cliff after one bar?) would be the useful version, as information only.
+3. ~~**Parameter sweeps on the null markets.** Every parameter setting must earn about zero on a null market, not only
    the default. A bug that only appears at some settings (a lookback that lines up with an indexing error, or a stop
    multiple that triggers a same-bar fill) would then be caught. This tests the code across its parameter space; it
-   does not search for the best parameters.
-2. **Sharper fingerprints.** The first version is done (`fingerprint.py`), but it only separates trend followers from
-   mean reverters. Telling two trend followers apart needs traits on other axes, such as holding-time sensitivity,
-   reaction to gaps of each sign, or the volatility clustering × trend interaction from item 4.
-3. **A truly out-of-sample test.** Lock the profile's predictions now, with a date, and score them on market data
+   does not search for the best parameters.~~ **Done:** `sweep()`, section 5 of every report.
+4. ~~**Comparable strategy fingerprints.** A fixed reference template, one row per strategy, and a library starting
+   with the four built-ins.~~ **Done:** `fingerprint.py`, [dna_out/fingerprints.md](dna_out/fingerprints.md).
+5. **Sharper fingerprints.** The first version only separates trend followers from mean reverters. Telling two trend
+   followers apart needs traits on other axes, such as holding-time sensitivity, reaction to gaps of each sign, or the
+   volatility clustering × trend interaction from item 7.
+6. **A truly out-of-sample test.** Lock the profile's predictions now, with a date, and score them on market data
    that doesn't exist yet. Layer 4's halves were already in the data when the predictions were made.
-4. **Interaction experiments.** Combine dials (`synth()` already accepts several at once), starting with volatility
+7. **Interaction experiments.** Combine dials (`synth()` already accepts several at once), starting with volatility
    clustering × the others. The real-data check found that volatility clustering varies across real windows while
    Hurst barely does.
-
-Done from earlier versions of this list: graded leak and fill controls (Layer 1), comparable fingerprints
-(`fingerprint.py`). A graded delay control was dropped: the delay test runs on the null markets, where any profit at
-lag 0 is already caught by the null test, so a planted delay bug would only re-measure the null test. A lag curve on
-real data (does the edge fade smoothly or fall off a cliff after one bar?) would be the useful version, as
-information only.
 
 Out of scope, on purpose:
 - **Selection bias from parameter searches** (deflated Sharpe and similar). That is a process leak, which this
