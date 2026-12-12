@@ -8,6 +8,8 @@ ONE trait and hold the rest; the builder must never invent readings.
   jumps      crash gaps: same variance, real down-gaps, kurtosis near target, martingale. POSITIVE CONTROL: a tight-stop
              strategy must show deeper drawdown (z >= 2) on gaps; continuous Student-t never gets past its stop
   cycle      cycle=0 is the plain walk; the log-price difference is exactly the sine; measured periodicity rises, at the period
+  null 2     shuffle_slots keeps each clock slot's real returns, removes drift (no false alarm on a drifting market),
+             and a planted lookahead still earns on it
   builder    highs/lows = actual extreme readings; too few readings per candle refused (no interpolation); gaps dropped;
              price = level (not cumulative changes), positive, per-bar std = the reference market's
 usage: python dials_selftest.py"""
@@ -137,5 +139,28 @@ lr = np.diff(np.log(m.close.values)); tgt = np.std(np.diff(np.log(real.close.val
 expect('to_market: positive, consistent, per-bar std = reference, log price linear in the LEVEL',
        (m[['open', 'high', 'low', 'close']] > 0).all().all() and consistent(m) and abs(lr.std() / tgt - 1) < 1e-9
        and np.corrcoef(np.log(m.close.values), c.close.values[-len(m):])[0, 1] > 1 - 1e-12 and (m.time.values == real.time.values[-len(m):]).all())
+
+# ---------------------------------------------------------------- second null generator: shuffled real bars (shuffle_slots)
+dr = N.synth(A.tmpl(2400, '1h'), 0.5, 4, sig=0.004); k = np.exp(0.0008 * np.arange(len(dr)))   # strong drift, ~+0.08% per bar
+for col in ('open', 'high', 'low', 'close'): dr[col] = dr[col] * k
+sh = N.shuffle_slots(dr, 1); slot = pd.to_datetime(dr.time).dt.strftime('%H').values
+lro, lrs = np.diff(np.log(np.r_[dr.open.values[0], dr.close.values])), np.diff(np.log(np.r_[dr.open.values[0], sh.close.values]))
+same = all(np.allclose(np.sort(lro[slot == q] - lro[slot == q].mean() - lro[slot == q].var() / 2), np.sort(lrs[slot == q]))
+           for q in np.unique(slot))
+expect('shuffle_slots: real timestamps, consistent bars, each clock slot keeps its own returns, mean = -var/2 (no drift)',
+       (sh.time.values == dr.time.values).all() and consistent(sh) and same
+       and all(abs(lrs[slot == q].mean() + lrs[slot == q].var() / 2) < 1e-12 for q in np.unique(slot)))
+longish = lambda df, delay=0: [(i + 1 + delay, i + 6 + delay, 1, df.open.values[i + 1 + delay], df.open.values[i + 6 + delay])
+                               for i in range(50, len(df) - 7 - delay, 10)]   # honest long-only: earns the drift on the real series
+r = N.check(longish, dr, 'long-only on a drifting market', log=lambda x: None)
+expect('second null: long-only on a strongly drifting market earns on it but not on the shuffled bars (no false alarm)',
+       N.rvals(dr, longish(dr)).mean() > 0.2 and r['null_shuffled'][1] > 0.01 and r['neg_shuffled'][1] > 0.01
+       and r['verdict'].startswith('CLEAN'), f"real {N.rvals(dr, longish(dr)).mean():+.2f} R | shuffled {r['null_shuffled'][0]:+.3f} "
+       f"(p {r['null_shuffled'][1]:.2f}) | {r['verdict'].split(':')[0]}")
+peeky = lambda df, delay=0: [(i + 1 + delay, i + 2 + delay, int(np.sign(df.close.values[i + 1] - df.close.values[i]) or 1),
+                              df.open.values[i + 1 + delay], df.open.values[i + 2 + delay]) for i in range(50, len(df) - 3 - delay, 5)]
+r = N.check(peeky, dr, 'planted lookahead', log=lambda x: None)   # direction from the NEXT bar's close: a one-bar peek
+expect('second null: a planted lookahead earns on the shuffled real bars (p < 0.001)', r['null_shuffled'][1] < 1e-3,
+       f"{r['null_shuffled'][0]:+.3f} R (p {r['null_shuffled'][1]:.1e})")
 
 print('\nDIALS SELFTEST', 'PASSED' if ok else 'FAILED'); raise SystemExit(0 if ok else 1)

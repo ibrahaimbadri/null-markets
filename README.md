@@ -46,7 +46,7 @@ real = pd.read_csv('spy.csv', parse_dates=['time'])   # your data: time, open, h
 print(N.check(my_strategy, real, 'my strategy')['verdict'])
 ```
 
-On the SPY file above, this prints `CLEAN` after about 10 seconds. Black-box mode (`blackbox.py`) handles a pipeline you
+On the SPY file above, this prints `CLEAN` in under a minute. Black-box mode (`blackbox.py`) handles a pipeline you
 can't import: it builds input files and scores the `trades.csv` your unchanged pipeline writes.
 
 ## The four layers
@@ -55,7 +55,7 @@ Each layer answers a different question, and the layers are never mixed:
 
 | # | Layer | Data | Answers | Output |
 |---|---|---|---|---|
-| 1 | Random walks (`nullmarkets.check()`) | synthetic, no structure by construction | Is the code honest? Pass/fail verdict on bugs and look-ahead | CLEAN / BUG SUSPECTED / BUG / INCONCLUSIVE / TESTER INVALID |
+| 1 | Null markets (`nullmarkets.check()`) | random walks, plus your real bars shuffled with drift removed: no structure by construction | Is the code honest? Pass/fail verdict on bugs and look-ahead | CLEAN / BUG SUSPECTED / BUG / INCONCLUSIVE / TESTER INVALID |
 | 2 | Alien Markets (`aliens.py`) | real physical series: weather, tides, grid load, river flow, seismic | What happens on real, exaggerated pathologies? A memorable stress test | diagnosis only |
 | 3 | Isolated dials: the Signed Sensitivity Profile (`dna.py`) | random walk with ONE trait changed | Which trait does the code mechanically harvest (+) or break on (−)? (ΔSharpe, compounded ΔMaxDD) | diagnosis only |
 | 4 | Reality check (`validate_macro.py`, `validate_real.py`) | real markets: 20 years of daily data, 5 asset classes | Do the dial findings show up in real markets, and do textbook fixes help? | `dna_out/validate_macro.md` |
@@ -108,7 +108,16 @@ The test used 48 pooled 500-bar windows and 10 asset-halves (BTC since 2014).
 `nullmarkets.check(strategy, real_df)` runs the strategy, unchanged, on a set of checks:
 - **Code checks:** a truncation test (no look-ahead) and a fill audit (fills inside the bar).
 - **Controls:** random entries must come out at zero, and a planted look-ahead must be caught.
-- **Null tests:** random walks with and without volatility clustering, with a fresh-seed rerun before any "bug" call.
+- **Null tests:** three markets where no profit can exist, each with a fresh-seed rerun before any "bug" call:
+  - a random walk;
+  - a random walk with volatility clustering;
+  - a second generator built from your real bars (`shuffle_slots`). Each bar moves to a random day at the same clock
+    time, and each time slot's drift is removed. This keeps real fat tails, the intraday volatility profile and real bar
+    shapes, but breaks every link between bars. A strategy that leans on a quirk of one generator still has to pass
+    the other.
+
+  Random entries must come out at zero on both generators, or the verdict is TESTER INVALID. Black-box packs
+  (`blackbox.py`) don't include the second generator yet.
 - **Delay test:** entries one bar later.
 - **Profile:** a persistence profile.
 
@@ -269,6 +278,9 @@ Both tests run the same two checks:
   always fills at its own level. Only crash gaps jump a stop, which is why the profile uses them.
 - **Real-market windows are contemporaneous.** Each window's trait is measured on the same bars it is scored on, so
   layer 4 shows association, not a forecast.
+- **One symbol at a time.** `check()` tests a single series. Multi-asset and panel pipelines have an extra leak class
+  that it can't see: misaligned timestamps across markets, for example trading a US open off a bar that closed later
+  elsewhere.
 - **Calendars from outside the data are invisible.** Synthetic and alien bars reuse your data's timestamps, so holidays,
   half-days and session changes in the data stay in. Any calendar derived from the bars' own timestamps is also covered
   by the truncation test.
@@ -320,14 +332,22 @@ Both tests run the same two checks:
 
 ## Roadmap
 Planned, in order:
-1. **Comparable strategy fingerprints.** Today each profile is built on its own real market's template, and the rows
+1. **A detection curve (in progress).** The planted-lookahead control is full-strength today, so a CLEAN verdict only
+   rules out a leak that large. The plan is to plant weaker leaks too (applied to 100%, 30%, 10% and 3% of trades)
+   and report how often each is caught, so a verdict can say what size of leak it rules out. The same applies to the
+   fill audit and the delay test.
+2. **Parameter sweeps on the null markets.** Every parameter setting must earn about zero on a null market, not only
+   the default. A bug that only appears at some settings (a lookback that lines up with an indexing error, or a stop
+   multiple that triggers a same-bar fill) would then be caught. This tests the code across its parameter space; it
+   does not search for the best parameters.
+3. **Comparable strategy fingerprints.** Today each profile is built on its own real market's template, and the rows
    shift when the template changes. A fixed reference template would make fingerprints comparable across strategies:
    a one-row-per-strategy table and a library of fingerprints, starting with the four built-ins. A fingerprint shows
    what a strategy depends on, not whether it makes money. Its use is spotting strategies that are the same bet in
    disguise, or that break on the same thing.
-2. **A truly out-of-sample test.** Lock the profile's predictions now, with a date, and score them on market data
+4. **A truly out-of-sample test.** Lock the profile's predictions now, with a date, and score them on market data
    that doesn't exist yet. Layer 4's halves were already in the data when the predictions were made.
-3. **Interaction experiments.** Combine dials (`synth()` already accepts several at once), starting with volatility
+5. **Interaction experiments.** Combine dials (`synth()` already accepts several at once), starting with volatility
    clustering × the others. The real-data check found that volatility clustering varies across real windows while
    Hurst barely does.
 

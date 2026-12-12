@@ -10,7 +10,8 @@
   3. score  python blackbox.py score --pack pack/ --runs runs/ [--time-is auto|open|close] [--map entry_time=Col,...]
             Per-bar output instead of trades (vectorised backtests): runs/<name>/bars.csv with time and position and/or
             strategy_return and/or equity per bar (bar open times) -> truncation, controls, null + repeat, profile.
-            Same checks and verdicts as nullmarkets.check(): truncation, fill audit, controls, null + repeat, profile.
+            Same checks and verdicts as nullmarkets.check(): truncation, fill audit, controls, null + repeat, profile,
+            except the second null generator (shuffled real bars), which packs don't include yet.
 
 Trade files: one row per trade; columns found by name (override with --map): entry time, exit time, entry price, exit price,
 optional direction (long/buy/1 or short/sell/-1; absent = long), optional is_open/status (open trades are skipped).

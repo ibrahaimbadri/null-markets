@@ -6,8 +6,9 @@
 real data: 91 trades, mean R +0.283 (net of cost 0.0)
 1 truncation test: PASS
 2 fill audit: 0 of 91 trades with a price outside its bar
-3 controls: random entries mean R -0.0383 (two-sided p 0.604, must be > 0.01) | planted lookahead mean R +0.684 (p 9.3e-17, must be < 0.0100)
+3 controls: random entries mean R -0.0383 (two-sided p 0.604, must be > 0.01) | planted lookahead mean R +0.684 (p 9.3e-17, must be < 0.0100) | random entries on shuffled real bars +0.0628 (p 0.424)
 4 null test (gross R per trade, mean over series): random walk -0.0481 (p 0.966, 35% of series > 0) | random walk + volatility clustering -0.0239 (p 0.855)
+  second generator: shuffled real bars, drift removed +0.0060 (p 0.451, 55% of series > 0)
 5 delay test (enter one bar later, random walk): mean R -0.0287 (p 0.893) vs -0.0481
 6 profile (information, gross R per trade): H 0.3: +0.429  H 0.4: +0.258  H 0.5: -0.039  H 0.6: -0.500  H 0.7: -1.223 | shuffled real days -0.012 | real +0.283 (measured H of real: 0.443)
 VERDICT: CLEAN: no profit where none can exist (honest code - says nothing about an edge)
@@ -41,7 +42,7 @@ VERDICT: CLEAN: no profit where none can exist (honest code - says nothing about
 
 Low-N rows (< 30 trades) are shown for completeness only and left out of any summary: alien: temperature (n=15), alien: grid (n=9). ATR collapse voids only the R/trade column (R = move / ATR explodes); the compounded Sharpe and MaxDD stand.
 
-VERDICT (random walks only): CLEAN: no profit where none can exist (honest code - says nothing about an edge)
+VERDICT (null markets only): CLEAN: no profit where none can exist (honest code - says nothing about an edge)
 Alien markets and dials are DIAGNOSIS ONLY: they have real structure, so profit on them is not a bug, and they never feed the verdict. Alien bars are laid on the real calendar; each alien series is shorter or longer than the real one (bars column).
 Sources: Weather data: Open-Meteo.com (ERA5 reanalysis, CC BY 4.0), Phoenix AZ 2016-2025 | NOAA CO-OPS station 8410140 Eastport ME, 6-minute water level 2023-2024 (public domain) | US EIA Hourly Electric Grid Monitor, Lower-48 demand (public domain) | USGS 02336300 Peachtree Creek at Atlanta GA, 15-minute discharge 2023-2024 (public domain) | IU network (GSN, Albuquerque Seismological Laboratory/USGS), ANMO VHZ 2024, via EarthScope FDSN; doi:10.7914/SN/IU
 

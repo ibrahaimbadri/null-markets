@@ -233,7 +233,7 @@ def main():
     log(f'\nLow-N rows (< {MIN_TRADES} trades) are shown for completeness only and left out of any summary: '
         + (', '.join(f'{r.market} (n={int(r.trades)})' for _, r in t[(t.kind == 'diagnosis') & (t.trades < MIN_TRADES)].iterrows()) or 'none')
         + '. ATR collapse voids only the R/trade column (R = move / ATR explodes); the compounded Sharpe and MaxDD stand.')
-    log(f'\nVERDICT (random walks only): {res["verdict"]}')
+    log(f'\nVERDICT (null markets only): {res["verdict"]}')
     log('Alien markets and dials are DIAGNOSIS ONLY: they have real structure, so profit on them is not a bug, and they never '
         'feed the verdict. Alien bars are laid on the real calendar; each alien series is shorter or longer than the real one '
         '(bars column).')
@@ -306,7 +306,7 @@ def chart(t, res, title, mkt, path):
     ax[3].set_title('Side by side', color=INK, fontsize=11, loc='left')
     ax[3].yaxis.tick_right()
     for s_ in ('top', 'left'): ax[3].spines[s_].set_visible(False)
-    fig.suptitle(f'Strategy DNA: {title}   |   VERDICT (random walks only): {res["verdict"].split(":")[0]}', x=0.01, ha='left', fontsize=13, color=INK)
+    fig.suptitle(f'Strategy DNA: {title}   |   VERDICT (null markets only): {res["verdict"].split(":")[0]}', x=0.01, ha='left', fontsize=13, color=INK)
     fig.text(0.01, 0.01, 'Alien markets and dials are diagnosis only - they have real structure, so profit on them is not a bug. '
              'Weather data: Open-Meteo.com. Tides: NOAA CO-OPS. Grid: US EIA. River: USGS. Seismic: IU network (GSN) via EarthScope.',
              fontsize=8, color=INK2)

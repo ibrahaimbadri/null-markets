@@ -7,11 +7,14 @@ is skipped. R per trade = direction * (exit - entry) / risk, risk = the trade's 
 Checks (check(strat, real_df, ...)):
   1 truncation  signals/trades that closed before a cut must not change when later bars are added (lookahead in the code)
   2 fill audit  every entry/exit price inside its bar's low..high
-  3 controls    negative: random entries with ATR stop/target filled by this module on the same null series -> must be ~0
+  3 controls    negative: random entries with ATR stop/target filled by this module on the random walk and on the
+                shuffled real bars -> must be ~0
                 positive: the strategy's trades kept only when the bar after entry moves in their favour (planted lookahead)
                           -> must be detected, else the run lacks power
-  4 null test   gross R on N seeds of a random walk and of fBm H=0.5 (both pure chance) -> must be ~0. Evidence is one
-                mean per series, not per trade. A positive result is rerun on fresh seeds before it counts.
+  4 null test   gross R on N seeds of three pure-chance markets -> must be ~0: a random walk, a random walk with volatility
+                clustering (GARCH), and a second generator built from the REAL returns (shuffle_slots: each bar moved to
+                a random day at the same clock time, drift removed). Evidence is one mean per series, not per trade. A
+                positive result is rerun on fresh seeds of the same null before it counts.
   5 delay test  (if supported) the same null series entering one bar later
   6 profile     (information) R on the persistence dial H 0.3..0.7, and real data vs shuffled real days
 Verdict: BUG (truncation/fills) | TESTER INVALID (negative control failed) | INCONCLUSIVE (no power, or a result that did
@@ -95,6 +98,22 @@ def shuffle_days(real, seed=0):
     for _, idx in g.groupby(['size', 'first']).indices.items(): order[idx] = order[rng.permutation(idx)]
     start = pd.Series(np.arange(len(real))).groupby(day).first()
     pos = np.concatenate([np.arange(start[dd], start[dd] + g['size'][dd]) for dd in order]); lr = lr[pos]
+    c = np.exp(np.log(real.open.values[0]) + np.cumsum(lr[:, 3])); prev = np.r_[real.open.values[0], c[:-1]]
+    return pd.DataFrame({'time': real.time.values, 'open': prev * np.exp(lr[:, 0]), 'high': prev * np.exp(lr[:, 1]),
+                         'low': prev * np.exp(lr[:, 2]), 'close': c, 'volume': real.volume.values[pos]})
+
+
+def shuffle_slots(real, seed=0):
+    """Second null generator, from the REAL returns. Each bar's OHLC (as log moves from the previous close) goes to a random
+    day at the same clock time; then every clock slot is shifted so its mean close return is -var/2 (no drift: a martingale,
+    as in synth). Keeps fat tails, the intraday volatility profile and real intrabar shape; breaks every link between bars,
+    so no strategy can earn on it. On daily bars (one slot) it is a plain permutation of the demeaned days."""
+    rng = np.random.default_rng(seed); slot = pd.to_datetime(real.time).dt.strftime('%H:%M').values
+    pc = real.close.shift(1).fillna(real.open).values; lr = np.log(real[['open', 'high', 'low', 'close']].values / pc[:, None])
+    groups = list(pd.Series(np.arange(len(real))).groupby(slot).indices.values()); pos = np.arange(len(real))
+    for idx in groups: pos[idx] = rng.permutation(idx)
+    lr = lr[pos]
+    for idx in groups: c = lr[idx, 3]; lr[idx] += -c.var() / 2 - c.mean()
     c = np.exp(np.log(real.open.values[0]) + np.cumsum(lr[:, 3])); prev = np.r_[real.open.values[0], c[:-1]]
     return pd.DataFrame({'time': real.time.values, 'open': prev * np.exp(lr[:, 0]), 'high': prev * np.exp(lr[:, 1]),
                          'low': prev * np.exp(lr[:, 2]), 'close': c, 'volume': real.volume.values[pos]})
@@ -194,19 +213,27 @@ def check(strat, real, name='strategy', seeds=20, alpha=0.01, n_tests=1, cost=0.
     rw = lambda s: synth(real, 0.5, s)
     gross = lambda df, s: rvals(df, strat(df))
     neg = _series_means(rw, lambda df, s: rvals(df, random_entry(df, seed=s)), S)
+    sn = lambda s: shuffle_slots(real, s); neg_sn = _series_means(sn, lambda df, s: rvals(df, random_entry(df, seed=s)), S)
+    res['neg_shuffled'] = (neg_sn.mean(), stats.ttest_1samp(neg_sn, 0).pvalue if len(neg_sn) > 2 else 1.0)
     pos = _series_means(rw, lambda df, s: rvals(df, oracle(df, strat(df))), S)
     res['neg'] = (neg.mean(), stats.ttest_1samp(neg, 0).pvalue if len(neg) > 2 else 1.0); res['pos_p'] = _p_pos(pos)
     log(f'3 controls: random entries mean R {neg.mean():+.4f} (two-sided p {res["neg"][1]:.3f}, must be > 0.01) | '
-        f'planted lookahead mean R {pos.mean():+.3f} (p {res["pos_p"]:.1e}, must be < {A:.4f})')
+        f'planted lookahead mean R {pos.mean():+.3f} (p {res["pos_p"]:.1e}, must be < {A:.4f}) | random entries on shuffled real '
+        f'bars {neg_sn.mean():+.4f} (p {res["neg_shuffled"][1]:.3f})')
 
     m_rw = _series_means(rw, gross, S); m_h5 = _series_means(lambda s: synth(real, 0.5, s, garch=True), gross, S)
     p_rw, p_h5 = _p_pos(m_rw), _p_pos(m_h5)
     log(f'4 null test (gross R per trade, mean over series): random walk {m_rw.mean():+.4f} (p {p_rw:.3f}, {np.mean(m_rw > 0)*100:.0f}% of '
         f'series > 0) | random walk + volatility clustering {m_h5.mean():+.4f} (p {p_h5:.3f})')
-    sig = min(p_rw, p_h5) < A; rep = None
+    m_sn = _series_means(sn, gross, S); p_sn = _p_pos(m_sn); res['null_shuffled'] = (m_sn.mean(), p_sn)
+    log(f'  second generator: shuffled real bars, drift removed {m_sn.mean():+.4f} (p {p_sn:.3f}, {np.mean(m_sn > 0)*100:.0f}% of series > 0)')
+    sig = min(p_rw, p_h5) < A; rep = None; sig_sn = p_sn < A; rep_sn = None
     if sig:
         m2 = _series_means(lambda s: synth(real, 0.5, s), gross, S2); rep = _p_pos(m2)
         log(f'  rerun on {seeds} fresh seeds: mean {m2.mean():+.4f} (p {rep:.3f})')
+    if sig_sn:
+        m3 = _series_means(lambda s: shuffle_slots(real, s), gross, S2); rep_sn = _p_pos(m3)
+        log(f'  rerun of the shuffled real bars on {seeds} fresh seeds: mean {m3.mean():+.4f} (p {rep_sn:.3f})')
     if delay:
         try:
             md = _series_means(rw, lambda df, s: rvals(df, strat(df, delay=1)), S)
@@ -222,9 +249,10 @@ def check(strat, real, name='strategy', seeds=20, alpha=0.01, n_tests=1, cost=0.
         + f' | shuffled real days {sh.mean():+.3f} | real {res["real"]:+.3f} (measured H of real: {hurst(real.close.values):.3f})')
 
     if res['truncation'] or res['fills_bad']: v = 'BUG: ' + ('lookahead (truncation test)' if res['truncation'] else 'fills outside the bar')
-    elif res['neg'][1] < 0.01: v = 'TESTER INVALID: random entries do not come out at zero (generator or fill model biased)'
+    elif min(res['neg'][1], res['neg_shuffled'][1]) < 0.01:
+        v = 'TESTER INVALID: random entries do not come out at zero (generator or fill model biased)'
     elif res['pos_p'] >= A: v = 'INCONCLUSIVE: too few trades to detect even a planted lookahead - use more data or seeds'
-    elif sig and rep is not None and rep < A: v = 'BUG SUSPECTED: profit on pure chance, repeated on fresh seeds'
-    elif sig: v = 'INCONCLUSIVE: profit on pure chance did not repeat on fresh seeds (luck)'
+    elif (sig and rep < A) or (sig_sn and rep_sn < A): v = 'BUG SUSPECTED: profit on pure chance, repeated on fresh seeds'
+    elif sig or sig_sn: v = 'INCONCLUSIVE: profit on pure chance did not repeat on fresh seeds (luck)'
     else: v = 'CLEAN: no profit where none can exist (honest code - says nothing about an edge)'
     res['verdict'] = v; log(f'VERDICT: {v}'); return res
