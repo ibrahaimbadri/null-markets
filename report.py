@@ -11,7 +11,8 @@ import aliens as A
 
 INK, INK2, GRID, BLUE, ORANGE, GREY = '#191919', '#666666', '#e6e6e6', '#257de0', '#f47230', '#b3b3b3'
 PLAIN = {'mean reversion': 'prices snapping back', 'trend persistence': 'moves that keep going',
-         'periodicity': 'regular cycles', 'fat tails': 'sudden crash gaps', 'volatility clustering': 'calm and wild stretches'}
+         'short trends': 'trends lasting ~5 bars', 'long trends': 'trends lasting ~100 bars', 'periodicity': 'regular cycles',
+         'fat tails': 'sudden crash gaps', 'up gaps': 'sudden up gaps', 'volatility clustering': 'calm and wild stretches'}
 
 
 def _plt():
@@ -95,7 +96,7 @@ def sensitivity_text(curve, fcurve):
 
 def fingerprint_chart(p, mkt, path):
     plt = _plt(); t = p.set_index('trait'); traits = list(PLAIN)[::-1]; z = t.z_sharpe.reindex(traits).astype(float)
-    fig, ax = plt.subplots(figsize=(9, 3.6))
+    fig, ax = plt.subplots(figsize=(9, 5.2))
     ax.axvspan(-2, 2, color=GRID, zorder=0); ax.annotate('within noise', (0, -0.62), ha='center', va='center', fontsize=8, color=INK2); ax.set_ylim(-0.8, len(traits) - 0.5)
     ax.barh(range(len(traits)), z.fillna(0), height=0.55, zorder=2,
             color=[BLUE if v >= 2 else ORANGE if v <= -2 else GREY for v in z.fillna(0)])
@@ -116,6 +117,9 @@ def fingerprint_text(p, name, lib):
             'a **mean reverter**' if z.get('mean reversion', 0) >= 2 and z.get('trend persistence', 0) <= -2 else 'not clearly either type')
     out = [f'In short, this strategy is {kind}.', f'- Helped by: {", ".join(helps) or "nothing above noise"}.',
            f'- Hurt by: {", ".join(hurts) or "nothing above noise"}.', f'- Not affected: {", ".join(calm) or "-"}.']
+    eff = lambda v: 'help it' if v >= 2 else 'hurt it' if v <= -2 else 'do little for it'
+    st, lt = z.get('short trends', 0), z.get('long trends', 0)
+    if max(abs(st), abs(lt)) >= 2: out.append(f'- Trend length: short trends (~5 bars) {eff(st)}; long trends (~100 bars) {eff(lt)}.')
     if 'periodicity' in [h.split(' (')[0] for h in helps + hurts]:
         out.append('- Cycles: real markets show none above noise, so read that row as a quirk of the code\'s window length, not a risk.')
     if lib is not None and name in set(lib.strategy):

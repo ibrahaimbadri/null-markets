@@ -67,10 +67,13 @@ Baseline random walk: Sharpe +0.24, max drawdown 4.7%, 816 trades
 
 | trait | dose | measured | trades | sharpe | d_sharpe | z_sharpe | d_maxdd_pp | z_maxdd | impact_share_% | direction |
 |---|---|---|---|---|---|---|---|---|---|---|
-| mean reversion | H 0.45 | Hurst 0.45 | 801 | -2.11 | -2.35 | -4.34 | 3.46 | 3 | -100 | - fragility (dominant) |
+| mean reversion | H 0.45 | Hurst 0.45 | 801 | -2.11 | -2.35 | -4.34 | 3.46 | 3 | -67 | - fragility (dominant) |
 | trend persistence | H 0.55 | Hurst 0.551 | 683 | 1.41 | 1.17 | 1.95 | -1.61 | -2.47 | — (neutral) | neutral |
 | periodicity | 5% of variance, period 12 bars, random phase per seed (strongest; P6: -0.57, P12: -0.63, P24: +0.32; phase locked to the calendar instead: P6: -0.34, P12: +0.11, P24: +0.20) | periodicity 0.0435 | 839 | -0.385 | -0.626 | -1.3 | 0.612 | 0.663 | — (neutral) | neutral |
 | fat tails | crash gaps 12.2 sd at 0.0033/bar (kurtosis target 75; continuous Student-t df 2.8: dSharpe -0.88, dMaxDD -0.8 pp) | kurtosis 72.8 | 744 | -0.471 | -0.712 | -1.13 | -0.143 | -0.13 | — (neutral) | neutral |
+| up gaps | the crash-gap dose with every gap UP (a stop above a short is jumped) | kurtosis 72.7 | 705 | 0.112 | -0.129 | -0.26 | -0.75 | -0.99 | — (neutral) | neutral |
+| short trends | hidden trends lasting ~5 bars, long-run variance +50% | Hurst 0.549 | 698 | 1.41 | 1.17 | 2.38 | -1.31 | -2.48 | +33 | + fuel |
+| long trends | hidden trends lasting ~100 bars, long-run variance +50% | Hurst 0.515 | 737 | 0.401 | 0.16 | 0.238 | -0.824 | -0.911 | — (neutral) | neutral |
 | volatility clustering | regime x4 (ac1|r| 0.30) | ac1|r| 0.308 | 788 | 0.00648 | -0.235 | -0.446 | -0.502 | -0.777 | — (neutral) | neutral |
 
 Mechanical notes (what the code does, not market-timing rules: prescriptive filters failed out of sample, see validate_macro.md):
@@ -78,4 +81,7 @@ Mechanical notes (what the code does, not market-timing rules: prescriptive filt
 - trend persistence (neutral): within seed noise
 - periodicity (neutral): WARNING phase-locked clock/session artifact: with the cycle locked to the calendar, dSharpe differs from random phase (P12: +0.11 vs -0.63, z +2.4): the result depends on where the cycle sits on the clock (session/time-of-day logic). within seed noise
 - fat tails (neutral): within seed noise
+- up gaps (neutral): within seed noise
+- short trends (+ fuel): catches short trends: it earns when moves keep going for a few bars (code mechanics, not a market-timing filter)
+- long trends (neutral): within seed noise
 - volatility clustering (neutral): within seed noise

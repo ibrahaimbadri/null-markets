@@ -181,7 +181,11 @@ Alien signals mix several traits. The dials change ONE trait of the random walk 
   martingale, with variance matched. Continuous Student-t tails (`synth(tail_df=...)`) also exist, but they never jump
   a stop (see Limits);
 - **periodicity** (`synth(cycle=..., period=...)`): the same random walk plus a deterministic sine;
-- **volatility clustering** (`regime`): a drift-free two-state volatility regime with the same mean variance.
+- **volatility clustering** (`regime`): a drift-free two-state volatility regime with the same mean variance;
+- **up gaps** (`jump_sign=+1`): the crash-gap dial with every gap up;
+- **trend length** (`synth(trend_tau=..., trend_share=...)`): a hidden drift with a typical duration of `trend_tau`
+  bars, unlike H, which adds persistence at every scale. The drift is removed on average, and the per-bar variance
+  is unchanged.
 
 `python dna.py <ma|donchian|rsi2|emacross>` runs one strategy on the real market, the random walks (the verdict),
 every alien market and every dial, and writes a table and a chart to `dna_out/`. The chart sweeps each dial
@@ -189,12 +193,13 @@ every alien market and every dial, and writes a table and a chart to `dna_out/`.
 measured trait. If an alien lands on a dial's curve, that trait explains its result; far off every curve, something
 else is at work.
 
-**The profile** scores five rows against the same-seed random walk:
+**The profile** scores eight rows against the same-seed random walk:
 - **Rows:**
   - mean reversion (H 0.45);
   - trend persistence (H 0.55);
   - periodicity (5% of variance in a sine);
-  - crash gaps (excess kurtosis about 75);
+  - crash gaps (excess kurtosis about 75), and up gaps at the same dose;
+  - short and long trends (~5 and ~100 bars), each raising the long-run variance by 50%;
   - volatility clustering (lag-1 autocorrelation of |r| about 0.30).
 - **Doses** are anchored to upper real-market regimes, never to alien extremes, and every dial keeps the real market's
   per-bar return variance.
@@ -245,19 +250,25 @@ runs the same profile on a **fixed reference template per bar size** (15m, 4h, d
 seeds). The output is one row per strategy, the z of the Sharpe change for each trait, plus a similarity score
 (cosine) between rows. It's in [dna_out/fingerprints.md](dna_out/fingerprints.md):
 
-| strategy | template | mean reversion | trend persistence | periodicity | crash gaps | vol clustering |
-|---|---|---|---|---|---|---|
-| MA 20/80 | 15m | −4.3 | +3.7 | −3.7 | +0.2 | +0.2 |
-| EMACross | 15m | −3.3 | +2.1 | −1.1 | −0.8 | +1.0 |
-| Donchian | 4h | −5.8 | +5.5 | −7.0 | +0.0 | +0.6 |
-| RSI2 | daily | +2.6 | −6.7 | −6.5 | −1.5 | −0.3 |
+| strategy | template | mean reversion | trend persistence | short trends (~5 bars) | long trends (~100 bars) | periodicity | crash gaps | up gaps | vol clustering |
+|---|---|---|---|---|---|---|---|---|---|
+| MA 20/80 | 15m | −4.3 | +3.7 | +2.5 | +4.5 | −3.7 | +0.2 | −1.0 | +0.2 |
+| EMACross | 15m | −3.3 | +2.1 | +1.7 | +0.2 | −1.1 | −0.8 | −1.3 | +1.0 |
+| Donchian | 4h | −5.8 | +5.5 | +8.1 | +4.0 | −7.0 | +0.0 | +0.2 | +0.6 |
+| RSI2 | daily | +2.6 | −6.7 | −12.9 | −0.8 | −6.5 | −1.5 | −2.3 | −0.3 |
 
-The three trend followers come out at similarity +0.94 to +1.00, and each is −0.73 to −0.89 against RSI2.
+The three trend followers come out at similarity +0.79 to +0.89, and −0.59 to −0.88 against RSI2.
 
 Before you read much into it:
-- **It's a coarse classifier.** Mean reversion and trend persistence are nearly mirror images, so the score is
-  mostly one axis: trend follower vs mean reverter. It can't tell two trend followers apart. MA and EMACross get a
-  "same bet?" flag (+0.94) mostly for that reason.
+- **Trend length is what tells trend followers apart.** The first version only had mean reversion and trend
+  persistence, which are nearly mirror images, so it could only say "trend follower or mean reverter": MA and
+  EMACross scored +0.94 and got a "same bet?" flag. Two dials now add trends of one typical length, short (~5 bars)
+  or long (~100 bars), at the same total strength. In the self-test, MA 10/40 scores short +8.5 and long +4.9, and
+  MA 40/160 short +0.5 and long +7.5. EMACross turns out to need short trends (long trends do nothing for it), while
+  MA 20/80 leans on long ones, so the pair drops to +0.79. RSI2 is hurt badly by short trends (−12.9) and not by long
+  ones.
+- **Up gaps** mirror the crash-gap dial with every gap up. They hit short trades and the stops above them. None of
+  the built-ins clearly depends on them yet.
 - **Periodicity is shown but left out of the similarity score.** The self-test exposed it: near-identical MAs flip
   sign on it (20/80 z −3.7, 22/88 +4.1, 18/72 −8.6), because it measures resonance between the MA window and the
   cycle period, not the bet. Real markets show no return periodicity above noise anyway. This decision came after
@@ -402,9 +413,11 @@ In order. Finished items stay on the list, struck out, with where to find them.
    does not search for the best parameters.~~ **Done:** `sweep()`, section 5 of every report.
 4. ~~**Comparable strategy fingerprints.** A fixed reference template, one row per strategy, and a library starting
    with the four built-ins.~~ **Done:** `fingerprint.py`, [dna_out/fingerprints.md](dna_out/fingerprints.md).
-5. **Sharper fingerprints.** The first version only separates trend followers from mean reverters. Telling two trend
+5. ~~**Sharper fingerprints.** The first version only separates trend followers from mean reverters. Telling two trend
    followers apart needs traits on other axes, such as holding-time sensitivity, reaction to gaps of each sign, or the
-   volatility clustering × trend interaction from item 7.
+   volatility clustering × trend interaction from item 7.~~ **Done:** trend-length dials (short ~5 bars, long ~100
+   bars) and an up-gap dial, in every profile, fingerprint and report. Holding-time sensitivity is left: trend length
+   covers most of what it would show.
 6. **A truly out-of-sample test.** Lock the profile's predictions now, with a date, and score them on market data
    that doesn't exist yet. Layer 4's halves were already in the data when the predictions were made.
 7. **Interaction experiments.** Combine dials (`synth()` already accepts several at once), starting with volatility

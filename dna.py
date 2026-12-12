@@ -3,7 +3,7 @@
   2 random walks (nullmarkets.check)     the VERDICT - logic unchanged (CLEAN / BUG SUSPECTED / BUG / INCONCLUSIVE / INVALID)
   3 alien markets (aliens.py)            DIAGNOSIS ONLY: real physical signals with real structure, so profit there is no bug
   4 the dials                            DIAGNOSIS ONLY: persistence (fBm H), crash gaps (kurtosis), periodicity (sine)
-  5 Signed Sensitivity Profile           DIAGNOSIS ONLY: five isolated dials at equal calibrated doses, scored on equity-curve
+  5 Signed Sensitivity Profile           DIAGNOSIS ONLY: eight isolated dials at equal calibrated doses, scored on equity-curve
                                          Sharpe and max drawdown against the same-seed random walk -> what fuels (+) and what
                                          breaks (-) the strategy, with a mechanical note
 The dials are the X-ray: each alien market sits on every dial's x axis at its MEASURED trait, so you can see which trait
@@ -72,7 +72,8 @@ def dial(strat, real, seeds, ann, **kw):
 # Fat tails use the crash/gap dial: Student-t tails (tail_df) move continuously inside candles, so a stop is always filled at
 # its own level and tails can never hurt a stopped strategy. JUMP_SHARE of the variance sits in the jumps, which sets the
 # jump size for the kurtosis target (excess kurtosis ~ share x size^2) and keeps ~8 jumps even in a 2,500-bar series.
-DOSE = dict(dH=0.05, kurtosis=75.0, volclust=0.30, cycle_share=0.05)
+DOSE = dict(dH=0.05, kurtosis=75.0, volclust=0.30, cycle_share=0.05, trend_vr=0.5)
+TREND_TAUS = (5, 100)   # short and long trends, in bars
 JUMP_SHARE = 0.5; PERIODS = (6, 12, 24); MIN_TRADES = 30
 MEASURE = {3: 'Hurst', 4: 'kurtosis', 5: 'ac1|r|', 6: 'periodicity'}   # series() columns 3..6
 # Mechanical notes: what the code does on each trait, NOT a market-timing rule. Prescriptive filters (ADX chop/trend gates,
@@ -85,9 +86,15 @@ NOTES = {('mean reversion', 1): f'harvests bounded oscillations: it earns when p
          ('trend persistence', -1): f'bleeds in sustained trends: it fades moves that keep going {MECH}',
          ('periodicity', 1): 'information only: earns on a fixed cycle; real markets show no return periodicity above noise (<= 1%)',
          ('periodicity', -1): 'information only: oscillation hurts it; real markets show no return periodicity above noise (<= 1%)',
-         ('fat tails', -1): 'WARNING gap-through stop fragility: crash gaps jump its stops (worst loss beyond the stop), as in the '
-                            'tight-stop positive control of dials_selftest.py',
+         ('fat tails', -1): 'WARNING crash-gap fragility: sudden down gaps hit its long trades, and any stop below is jumped (the loss '
+                            'lands beyond the stop), as in the tight-stop positive control of dials_selftest.py',
          ('fat tails', 1): f'gains on crash gaps: it is positioned for large discontinuous moves {MECH}',
+         ('up gaps', -1): 'WARNING up-gap fragility: sudden up gaps hit its short trades, and any stop above is jumped (the loss lands beyond the stop)',
+         ('up gaps', 1): f'gains on sudden up gaps: it is positioned long for large discontinuous moves {MECH}',
+         ('short trends', 1): f'catches short trends: it earns when moves keep going for a few bars {MECH}',
+         ('short trends', -1): f'is whipsawed by short trends: it fades moves that keep going for a few bars {MECH}',
+         ('long trends', 1): f'catches long trends: it earns when moves keep going for ~100 bars {MECH}',
+         ('long trends', -1): f'bleeds in long trends: it fades moves that keep going for ~100 bars {MECH}',
          ('volatility clustering', -1): f'loses or draws down more when calm and turbulent stretches cluster {MECH}',
          ('volatility clustering', 1): f'does better when calm and turbulent stretches cluster {MECH}'}
 
@@ -113,6 +120,12 @@ def cycle_dose(sig, P, share=DOSE['cycle_share']):
     """synth() kwargs for a sine carrying `share` of the per-bar return variance (a sine of amplitude a changes by
     a * 2 sin(pi/P) * cos(.) per bar, variance 2 a^2 sin^2(pi/P)); the walk shrinks so the total variance stays sig^2."""
     sp = sig * np.sqrt(1 - share); return dict(sig=sp, period=P, cycle=np.sqrt(share / (2 * np.sin(np.pi / P) ** 2)) * sig / sp)
+
+
+def trend_dose(tau, vr=DOSE['trend_vr']):
+    """synth() kwargs for trends of typical length `tau` bars that raise the long-run variance by `vr` (x100%), the same
+    total trend strength at every length: share x ((1 + phi) / (1 - phi) - 1) = vr for an AR(1) drift with phi = e^(-1/tau)."""
+    phi = np.exp(-1.0 / tau); return dict(trend_tau=tau, trend_share=vr / ((1 + phi) / (1 - phi) - 1))
 
 
 def jump_dose(kurtosis=DOSE['kurtosis'], share=JUMP_SHARE):
@@ -153,6 +166,9 @@ def profile(strat, real, seeds, log=print):
             ('fat tails', f'crash gaps {jd["jump_size"]:.1f} sd at {jd["jump_rate"]:.4f}/bar (kurtosis target '
                           f'{DOSE["kurtosis"]:.0f}; continuous Student-t df {df_t}: dSharpe {dsh(stud):+.2f}, '
                           f'dMaxDD {100 * np.nanmean(stud[:, 2] - base[:, 2]):+.1f} pp)', 4, series(**jd)),
+            ('up gaps', f'the crash-gap dose with every gap UP (a stop above a short is jumped)', 4, series(**jd, jump_sign=1)),
+            ('short trends', f'hidden trends lasting ~{TREND_TAUS[0]} bars, long-run variance +{DOSE["trend_vr"]:.0%}', 3, series(**trend_dose(TREND_TAUS[0]))),
+            ('long trends', f'hidden trends lasting ~{TREND_TAUS[1]} bars, long-run variance +{DOSE["trend_vr"]:.0%}', 3, series(**trend_dose(TREND_TAUS[1]))),
             ('volatility clustering', f'regime x{reg} (ac1|r| {vc:.2f})', 5, series(regime=reg))]
     rows = []
     for name, dose, col, a in runs:
@@ -195,7 +211,7 @@ def profile(strat, real, seeds, log=print):
 def profile_chart(t, meta, title, path):
     import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
     INK, INK2, GRID, FUEL, FRAG, NEU = '#191919', '#666666', '#e6e6e6', '#257de0', '#f47230', '#b3b3b3'
-    fig, ax = plt.subplots(figsize=(11, 3.8)); y = np.arange(len(t))[::-1]
+    fig, ax = plt.subplots(figsize=(11, 0.5 * len(t) + 1.4)); y = np.arange(len(t))[::-1]
     col = [FUEL if d.startswith('+') else FRAG if d.startswith('-') else NEU for d in t.direction]
     ax.barh(y, t['impact_share_%'].fillna(0), color=col, height=0.6)
     for yi, (_, r) in zip(y, t.iterrows()):
@@ -203,7 +219,8 @@ def profile_chart(t, meta, title, path):
         txt = f'{sh}  dSharpe {r.d_sharpe:+.2f} (z {r.z_sharpe:+.1f})  dMaxDD {100 * r.d_maxdd:+.1f} pp (z {r.z_maxdd:+.1f})'
         ax.annotate(txt, (0, yi), xytext=(6 if (r['impact_share_%'] or 0) <= 0 else -6, 0), textcoords='offset points',
                     ha='left' if (r['impact_share_%'] or 0) <= 0 else 'right', va='center', fontsize=8, color=INK)
-    ax.set_yticks(y, [f'{r.trait}\n{r.direction}' for _, r in t.iterrows()], fontsize=9)
+    ax.set_yticks(y, [f'{r.trait}\n{r.direction}' + (' (information only)' if str(r.note).startswith('information only') else '')
+                      for _, r in t.iterrows()], fontsize=9)
     ax.axvline(0, color=INK2, lw=0.8); ax.set_xlim(-105, 105); ax.grid(axis='x', color=GRID); ax.set_axisbelow(True)
     ax.set_xlabel('signed impact share of |dSharpe| (%):  + fuels the strategy,  - breaks it', color=INK2)
     for s in ('top', 'right'): ax.spines[s].set_visible(False)

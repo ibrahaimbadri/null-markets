@@ -25,10 +25,11 @@ So a clean verdict in section 1 rules out bugs of these sizes and larger. Smalle
 *How to read it:* each bar turns up one market trait in a synthetic copy of the test market (same calendar and volatility) and measures the change in Sharpe against the plain random walk. Blue = the trait helps, orange = it hurts, grey (inside the shaded band) = noise. This shows what the strategy needs from a market, not whether real markets will give it that.
 
 In short, this strategy is not clearly either type.
-- Helped by: nothing above noise.
+- Helped by: short trends (trends lasting ~5 bars).
 - Hurt by: mean reversion (prices snapping back).
-- Not affected: moves that keep going, regular cycles, sudden crash gaps, calm and wild stretches.
-- Closest strategies in the library (similarity from +1 = same bet to −1 = opposite bet): donchian +0.95 (other bar size: rough), ma +0.94, rsi2 -0.73 (other bar size: rough). The library scores every strategy on a fixed reference market, so its numbers can differ a little from the bars above.
+- Not affected: moves that keep going, trends lasting ~100 bars, regular cycles, sudden crash gaps, sudden up gaps, calm and wild stretches.
+- Trend length: short trends (~5 bars) help it; long trends (~100 bars) do little for it.
+- Closest strategies in the library (similarity from +1 = same bet to −1 = opposite bet): donchian +0.81 (other bar size: rough), ma +0.79, rsi2 -0.59 (other bar size: rough). The library scores every strategy on a fixed reference market, so its numbers can differ a little from the bars above.
 
 ## 4  How does it behave on strange markets?
 ![dials and natural signals](dna_emacross.png)

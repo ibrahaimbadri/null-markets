@@ -12,6 +12,7 @@ ONE trait and hold the rest; the builder must never invent readings.
              and a planted lookahead still earns on it
   curve      graded planted lookahead: full leak always caught, none at strength 0, detection falls with strength
   fills      the fill audit trips on one fill 0.001% outside its bar; optimistic in-bar fills (audit-blind) get their own curve
+  trends     trend-duration dial: per-bar std kept, variance ratio up at its own length, no drift; up gaps mirror crash gaps
   sweep      a bug planted at one parameter setting is flagged at that setting only
   builder    highs/lows = actual extreme readings; too few readings per candle refused (no interpolation); gaps dropped;
              price = level (not cumulative changes), positive, per-bar std = the reference market's
@@ -189,6 +190,28 @@ cf = N.detection_curve(alt, cr, reps=4, kind='fill', log=lambda x: None).set_ind
 expect('fill curve: best-case fills always caught, no false alarms at 0, detection and R lift fall with strength',
        cf.detected[1.0] == 1 and cf.detected[0.0] == 0 and (cf.sort_index().detected.diff().dropna() >= 0).all()
        and (cf.sort_index().R_lift.diff().dropna() > 0).all(), ' | '.join(f'{f:g}: {r.detected:.0%}' for f, r in cf.iterrows()))
+
+# ---------------------------------------------------------------- trend-duration and up-gap dials (sharper fingerprints)
+import dna
+td = A.tmpl(4000, '15min'); lr = lambda g: np.diff(np.log(g.close.values))
+def flat(gs):   # martingale: per-bar simple return averages zero (one mean per series, |t| < 3)
+    m = np.array([np.mean(np.exp(lr(g)) - 1) for g in gs]); return abs(m.mean()) < 3 * m.std(ddof=1) / np.sqrt(len(m)), m.mean() / (m.std(ddof=1) / np.sqrt(len(m)))
+vr = lambda r, k: pd.Series(r).rolling(k).sum()[k - 1::k].var() / (k * r.var())
+for tau in dna.TREND_TAUS:
+    gs = [N.synth(td, 0.5, s, sig=SIG, **dna.trend_dose(tau)) for s in range(40)]
+    sd = np.mean([lr(g).std() for g in gs]) / SIG; drift = flat(gs)
+    v_short, v_long = np.mean([vr(lr(g), 10) for g in gs]), np.mean([vr(lr(g), 200) for g in gs])
+    expect(f'trend dial tau {tau}: per-bar std kept, long-run variance up, no mean price drift, consistent bars',
+           abs(sd - 1) < 0.02 and v_long > 1.1 and drift[0] and all(consistent(g) for g in gs[:5]),
+           f'std {sd:.3f}x | VR10 {v_short:.2f} VR200 {v_long:.2f} | drift t {drift[1]:+.1f}')
+    if tau == min(dna.TREND_TAUS): short_vr10 = v_short
+    else: expect('trend dials differ in LENGTH: short trends lift the 10-bar variance ratio far more than long ones',
+                 short_vr10 > v_short + 0.15, f'{short_vr10:.2f} vs {v_short:.2f}')
+up = [N.synth(td, 0.5, s, sig=SIG, **dna.jump_dose(), jump_sign=1) for s in range(40)]; dn = [N.synth(td, 0.5, s, sig=SIG, **dna.jump_dose()) for s in range(40)]
+sk = lambda gs: np.mean([stats.skew(lr(g)) for g in gs])
+expect('up-gap dial: mirror of the crash dial (skew flips sign), same variance, martingale',
+       sk(up) > 2 and sk(dn) < -2 and abs(np.mean([lr(g).std() for g in up]) / np.mean([lr(g).std() for g in dn]) - 1) < 0.02
+       and flat(up)[0], f'skew up {sk(up):+.1f} down {sk(dn):+.1f} | drift t {flat(up)[1]:+.1f}')
 
 # ---------------------------------------------------------------- parameter sweep: bugs that only appear at some settings
 from testcases import ma

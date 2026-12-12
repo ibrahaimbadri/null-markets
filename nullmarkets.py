@@ -47,7 +47,7 @@ def fgn(m, H, rng):
 
 
 def synth(real, H=0.5, seed=0, garch=False, sig=None, tail_df=None, cycle=0.0, period=24, regime=None, stay=0.98, phase=0.0,
-          jump_rate=0.0, jump_size=0.0):
+          jump_rate=0.0, jump_size=0.0, jump_sign=-1, trend_tau=0.0, trend_share=0.0):
     """Candles on `real`'s timestamps: fBm(H) log-price (H = 0.5: random walk), candle std = real 15m-return std,
     start price = real first open, volume linked to |move|. Returns a DataFrame like `real`.
     Dials (each changes ONE trait; the defaults leave the output bit-for-bit unchanged):
@@ -62,7 +62,11 @@ def synth(real, H=0.5, seed=0, garch=False, sig=None, tail_df=None, cycle=0.0, p
       jump_*   crash/gap dial: with probability `jump_rate` per candle the open gaps DOWN by `jump_size` x the per-bar std
                (a real gap: a stop below is filled at the open, beyond its level); a small up-gap on every candle
                compensates, so the price is still a martingale; the diffusion shrinks so the total per-bar variance is
-               unchanged. Fat tails WITH gaps - tail_df alone moves continuously inside candles and never jumps a stop."""
+               unchanged. Fat tails WITH gaps - tail_df alone moves continuously inside candles and never jumps a stop.
+               jump_sign=+1 gaps UP instead (a small down-drift compensates): a stop above, on a short, is jumped.
+      trend_*  trend-duration dial: a hidden drift that follows an AR(1) with time constant `trend_tau` bars and carries
+               `trend_share` of the per-bar variance (the walk shrinks so the per-bar variance is unchanged). Trends of
+               a typical length, unlike H, which adds persistence at every scale. Mean price drift is removed."""
     rng = np.random.default_rng(seed); n = len(real)
     if sig is None: r = np.diff(np.log(real.close.values)); sig = np.std(r[np.isfinite(r)])   # sig given: per-bar log std
     if jump_rate: sig0 = sig; sig = sig * np.sqrt(1 - jump_rate * (1 - jump_rate) * jump_size ** 2)
@@ -78,9 +82,15 @@ def synth(real, H=0.5, seed=0, garch=False, sig=None, tail_df=None, cycle=0.0, p
     if regime:
         st = (np.cumsum(rng.random(n) > stay) + (rng.random() < 0.5)) % 2
         m = np.repeat(np.sqrt(np.where(st == 1, regime ** 2, 1.0) * 2 / (1 + regime ** 2)), K); z = z * m; s2 = s2 * m ** 2
+    tc = 0.0
+    if trend_share:
+        from scipy.signal import lfilter
+        phi = np.exp(-1.0 / trend_tau); mu = lfilter([np.sqrt(1 - phi ** 2)], [1, -phi], rng.standard_normal(n), zi=[phi * rng.standard_normal()])[0]
+        z = z * np.sqrt(1 - trend_share); s2 = s2 * (1 - trend_share)          # unit-variance AR(1) drift, per bar
+        z = z + np.repeat(mu * sig * np.sqrt(trend_share) / K, K); tc = trend_share * sig ** 2 / (2 * K)
     # minus s2/2 per step: the PRICE is a martingale (no drift up or down). A zero-mean log walk drifts up in price by
     # s2/2 per step, which a long-only strategy collects as fake profit (found with the Donchian port on BTC 4h volatility).
-    L = np.log(real.open.values[0]) + np.r_[0.0, np.cumsum(z - s2 / 2)]
+    L = np.log(real.open.values[0]) + np.r_[0.0, np.cumsum(z - s2 / 2 - tc)]
     if cycle: L = L + cycle * sig * np.sin(2 * np.pi * np.arange(n * K + 1) / (period * K) + phase)
     a, b = L[:-1], L[1:]
     d = (b - a) ** 2
@@ -89,7 +99,7 @@ def synth(real, H=0.5, seed=0, garch=False, sig=None, tail_df=None, cycle=0.0, p
     o, c = np.exp(L[:-1:K]), np.exp(L[K::K]); h = np.exp(mx.reshape(n, K).max(1)); l = np.exp(mn.reshape(n, K).min(1))
     cr = np.diff(L[::K]) / sig
     if jump_rate:
-        J = np.where(rng.random(n) < jump_rate, -jump_size * sig0, 0.0) - np.log(1 - jump_rate + jump_rate * np.exp(-jump_size * sig0))
+        J = np.where(rng.random(n) < jump_rate, jump_sign * jump_size * sig0, 0.0) - np.log(1 - jump_rate + jump_rate * np.exp(jump_sign * jump_size * sig0))
         G = np.exp(np.cumsum(J)); o, h, l, c = o * G, h * G, l * G, c * G; cr = cr + J / sig
     vol = np.nanmedian(real.volume.values) * np.exp(0.6 * np.abs(cr) - 0.4 + 0.4 * rng.standard_normal(n))
     return pd.DataFrame({'time': real.time.values, 'open': o, 'high': h, 'low': l, 'close': c, 'volume': vol})

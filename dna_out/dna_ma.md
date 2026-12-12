@@ -67,10 +67,13 @@ Baseline random walk: Sharpe +0.18, max drawdown 31.6%, 3142 trades
 
 | trait | dose | measured | trades | sharpe | d_sharpe | z_sharpe | d_maxdd_pp | z_maxdd | impact_share_% | direction |
 |---|---|---|---|---|---|---|---|---|---|---|
-| mean reversion | H 0.45 | Hurst 0.45 | 3416 | -2.68 | -2.86 | -4.28 | 19.8 | 4.22 | -51 | - fragility (dominant) |
-| trend persistence | H 0.55 | Hurst 0.551 | 2972 | 2.5 | 2.32 | 3.58 | -7.51 | -1.93 | +41 | + fuel |
-| periodicity | 5% of variance, period 12 bars, random phase per seed (strongest; P6: -0.18, P12: -0.42, P24: -0.09; phase locked to the calendar instead: P6: -0.09, P12: -0.51, P24: -0.19) | periodicity 0.0435 | 3182 | -0.235 | -0.415 | -3.57 | 2.41 | 3.36 | -7 | - fragility |
+| mean reversion | H 0.45 | Hurst 0.45 | 3416 | -2.68 | -2.86 | -4.28 | 19.8 | 4.22 | -32 | - fragility (dominant) |
+| trend persistence | H 0.55 | Hurst 0.551 | 2972 | 2.5 | 2.32 | 3.58 | -7.51 | -1.93 | +26 | + fuel |
+| periodicity | 5% of variance, period 12 bars, random phase per seed (strongest; P6: -0.18, P12: -0.42, P24: -0.09; phase locked to the calendar instead: P6: -0.09, P12: -0.51, P24: -0.19) | periodicity 0.0435 | 3182 | -0.235 | -0.415 | -3.57 | 2.41 | 3.36 | -5 | - fragility |
 | fat tails | crash gaps 12.2 sd at 0.0033/bar (kurtosis target 75; continuous Student-t df 2.8: dSharpe +0.48, dMaxDD -2.7 pp) | kurtosis 72.8 | 2950 | 0.241 | 0.0609 | 0.158 | 0.079 | 0.0215 | — (neutral) | neutral |
+| up gaps | the crash-gap dose with every gap UP (a stop above a short is jumped) | kurtosis 72.7 | 2977 | -0.485 | -0.665 | -1.05 | 4.67 | 1.2 | — (neutral) | neutral |
+| short trends | hidden trends lasting ~5 bars, long-run variance +50% | Hurst 0.549 | 3008 | 1.78 | 1.6 | 2.55 | -0.0866 | -0.0269 | +18 | + fuel |
+| long trends | hidden trends lasting ~100 bars, long-run variance +50% | Hurst 0.515 | 3044 | 2.02 | 1.84 | 4.47 | -5.59 | -1.48 | +20 | + fuel |
 | volatility clustering | regime x4 (ac1|r| 0.30) | ac1|r| 0.308 | 3131 | 0.257 | 0.0766 | 0.224 | 2 | 0.743 | — (neutral) | neutral |
 
 Mechanical notes (what the code does, not market-timing rules: prescriptive filters failed out of sample, see validate_macro.md):
@@ -78,4 +81,7 @@ Mechanical notes (what the code does, not market-timing rules: prescriptive filt
 - trend persistence (+ fuel): harvests directional persistence: it earns when moves keep going (code mechanics, not a market-timing filter)
 - periodicity (- fragility): information only: oscillation hurts it; real markets show no return periodicity above noise (<= 1%)
 - fat tails (neutral): within seed noise
+- up gaps (neutral): within seed noise
+- short trends (+ fuel): catches short trends: it earns when moves keep going for a few bars (code mechanics, not a market-timing filter)
+- long trends (+ fuel): catches long trends: it earns when moves keep going for ~100 bars (code mechanics, not a market-timing filter)
 - volatility clustering (neutral): within seed noise

@@ -1,11 +1,11 @@
 """Comparable strategy fingerprints: the Signed Sensitivity Profile (dna.profile) run on a FIXED reference template per bar
 size instead of each strategy's own market, so the numbers mean the same thing for every strategy on that template.
-  fingerprint  one row per strategy: z of the Sharpe change at equal doses of five traits (mean reversion, trend
-               persistence, periodicity, crash gaps, volatility clustering) against the same-seed random walk. z > +2 = the
+  fingerprint  one row per strategy: z of the Sharpe change at equal doses of eight traits (mean reversion, trend
+               persistence, short trends, long trends, periodicity, crash gaps, up gaps, volatility clustering) against the same-seed random walk. z > +2 = the
                trait clearly helps the strategy, z < -2 = it clearly hurts it. DIAGNOSIS ONLY: what a strategy depends on,
                not whether it makes money.
-  similarity   cosine of two fingerprints over the four traits anchored to real markets. Periodicity is shown but left
-               out: it measures resonance between a strategy's window and the cycle period, and flips sign between
+  similarity   cosine of two fingerprints over every trait except periodicity, which is shown but left
+               out because it measures resonance between a strategy's window and the cycle period, and flips sign between
                near-identical strategies (MA 20/80 z -3.7, 22/88 +4.1, 18/72 -8.6). Within one template, >= 0.9 flags "the same bet in disguise". Across templates
                only the shape compares (z scales with series length and seeds, both fixed per template).
 usage: python fingerprint.py ma donchian rsi2 emacross        built-ins (dna.STRATS), each on its bar size's template
@@ -18,7 +18,8 @@ import dna, aliens as A
 
 TEMPLATES = {'15m': (20000, '15min', 0.0025), '4h': (10000, '4h', 0.008), '1d': (2500, 'B', 0.011)}   # bars, step, per-bar std
 BUILTIN = {'ma': '15m', 'emacross': '15m', 'donchian': '4h', 'rsi2': '1d'}
-TRAITS = ['mean reversion', 'trend persistence', 'periodicity', 'fat tails', 'volatility clustering']
+TRAITS = ['mean reversion', 'trend persistence', 'short trends', 'long trends', 'periodicity', 'fat tails', 'up gaps',
+          'volatility clustering']
 SIM_TRAITS = [t for t in TRAITS if t != 'periodicity']   # periodicity = window/period resonance, not the bet (see top)
 
 
