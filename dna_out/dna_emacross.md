@@ -12,6 +12,7 @@ real data: 91 trades, mean R +0.030 (net of cost 0.0)
 5 delay test (enter one bar later, random walk): mean R +0.0627 (p 0.029) vs +0.0121
 6 profile (information, gross R per trade): H 0.3: -0.631  H 0.4: -0.359  H 0.5: -0.063  H 0.6: +0.306  H 0.7: +0.592 | shuffled real days +0.032 | real +0.030 (measured H of real: 0.488)
 VERDICT: CLEAN: no profit where none can exist (honest code - says nothing about an edge)
+detection curve (5 sets x 20 random walks, alpha 0.0100; strength = share of trades that know the next 1 bar(s)): 1: 100% (+0.656 R) | 0.3: 20% (+0.112 R) | 0.1: 0% (+0.034 R) | 0.03: 0% (+0.009 R) | 0: 0% (+0.000 R) -> caught in >= 80% of sets down to strength 1
 ```
 
 ## Strategy DNA (compounded Sharpe and max drawdown as in the profile; gross R per trade for comparison with check(); dials: mean of 5 seeds, trades pooled)
@@ -43,6 +44,7 @@ VERDICT: CLEAN: no profit where none can exist (honest code - says nothing about
 Low-N rows (< 30 trades) are shown for completeness only and left out of any summary: none. ATR collapse voids only the R/trade column (R = move / ATR explodes); the compounded Sharpe and MaxDD stand.
 
 VERDICT (null markets only): CLEAN: no profit where none can exist (honest code - says nothing about an edge)
+Leak size this verdict rules out: only a full one-bar lookahead (every trade knows the next bar) - caught in >= 80% of seed sets, see the detection curve above. Weaker leaks can pass.
 Alien markets and dials are DIAGNOSIS ONLY: they have real structure, so profit on them is not a bug, and they never feed the verdict. Alien bars are laid on the real calendar; each alien series is shorter or longer than the real one (bars column).
 Sources: Weather data: Open-Meteo.com (ERA5 reanalysis, CC BY 4.0), Phoenix AZ 2016-2025 | NOAA CO-OPS station 8410140 Eastport ME, 6-minute water level 2023-2024 (public domain) | US EIA Hourly Electric Grid Monitor, Lower-48 demand (public domain) | USGS 02336300 Peachtree Creek at Atlanta GA, 15-minute discharge 2023-2024 (public domain) | IU network (GSN, Albuquerque Seismological Laboratory/USGS), ANMO VHZ 2024, via EarthScope FDSN; doi:10.7914/SN/IU
 

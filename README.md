@@ -119,6 +119,9 @@ The test used 48 pooled 500-bar windows and 10 asset-halves (BTC since 2014).
   Random entries must come out at zero on both generators, or the verdict is TESTER INVALID. Black-box packs
   (`blackbox.py`) don't include the second generator yet.
 - **Delay test:** entries one bar later.
+- **Detection curve** (`detection_curve()`, separate from the verdict): the planted look-ahead at five strengths, from
+  every trade knowing the next bar down to 3% of trades and none. Each strength is scored on 5 fresh sets of 20 random
+  walks. The result says which leak sizes a CLEAN verdict actually rules out for this strategy and data length.
 - **Profile:** a persistence profile.
 
 Synthetic candles have Brownian-bridge highs and lows, and the price is a martingale (σ²/2 drift correction).
@@ -265,6 +268,10 @@ Both tests run the same two checks:
 </details>
 
 ## Limits (read before quoting a result)
+- **A pass rules out only large leaks.** On the four built-in strategies, a full one-bar look-ahead is caught every
+  time, but a leak on 30% of trades is caught in 80% of seed sets for Donchian and in 0–40% for the other three. Leaks
+  on 10% of trades are never caught. Noisy per-trade results hide small leaks, so read each report's detection curve
+  before quoting a CLEAN.
 - **A pass means honest code, not an edge.** This applies to every part of the tester. The verdict also can't see
   process leaks: tuning on the test period, picking assets after the fact, or choosing a training window with hindsight.
 - **Alien markets and dials are diagnosis only.** They have real structure, so profit or loss on them is not a bug, and
@@ -332,10 +339,8 @@ Both tests run the same two checks:
 
 ## Roadmap
 Planned, in order:
-1. **A detection curve (in progress).** The planted-lookahead control is full-strength today, so a CLEAN verdict only
-   rules out a leak that large. The plan is to plant weaker leaks too (applied to 100%, 30%, 10% and 3% of trades)
-   and report how often each is caught, so a verdict can say what size of leak it rules out. The same applies to the
-   fill audit and the delay test.
+1. **Graded fill and delay controls.** The look-ahead detection curve is done (see Layer 1). The same idea applies to
+   the fill audit and the delay test: plant a known small violation and check that it trips.
 2. **Parameter sweeps on the null markets.** Every parameter setting must earn about zero on a null market, not only
    the default. A bug that only appears at some settings (a lookback that lines up with an indexing error, or a stop
    multiple that triggers a same-bar fill) would then be caught. This tests the code across its parameter space; it

@@ -203,6 +203,13 @@ def profile_chart(t, meta, title, path):
     fig.tight_layout(); fig.savefig(path, dpi=130); plt.close(fig)
 
 
+def leak_line(lim):
+    if not lim == lim: return 'Leak size this verdict rules out: none - even a full one-bar lookahead is not reliably caught here.'
+    return ('Leak size this verdict rules out: ' + ('only a full one-bar lookahead (every trade knows the next bar)' if lim == 1 else
+            f'a one-bar lookahead known on {lim:.0%} of trades or more') + ' - caught in >= 80% of seed sets, see the detection '
+            'curve above. Weaker leaks can pass.')
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('strategy', choices=STRATS); ap.add_argument('--seeds', type=int, default=20)
     ap.add_argument('--dial-seeds', type=int, default=5); ap.add_argument('--profile-seeds', type=int, default=10); ap.add_argument('--out', default=str(HERE / 'dna_out'))
@@ -212,6 +219,7 @@ def main():
     real = loader()
 
     res = N.check(strat, real, f'{title} on {mkt}', seeds=g.seeds, dial_seeds=g.dial_seeds, log=log)   # the verdict, unchanged
+    curve = N.detection_curve(strat, real, seeds=g.seeds, log=log)   # what size of leak a CLEAN verdict rules out
     ann = np.sqrt(len(real) / ((real.time.iloc[-1] - real.time.iloc[0]).days / 365.25))
     rows = [dict(market=f'real: {mkt}', kind='information', **run(strat, real, ann), **A.fingerprint(real.close.values))]
     for H in PERSIST:
@@ -234,6 +242,7 @@ def main():
         + (', '.join(f'{r.market} (n={int(r.trades)})' for _, r in t[(t.kind == 'diagnosis') & (t.trades < MIN_TRADES)].iterrows()) or 'none')
         + '. ATR collapse voids only the R/trade column (R = move / ATR explodes); the compounded Sharpe and MaxDD stand.')
     log(f'\nVERDICT (null markets only): {res["verdict"]}')
+    log(leak_line(curve.attrs['limit']))
     log('Alien markets and dials are DIAGNOSIS ONLY: they have real structure, so profit on them is not a bug, and they never '
         'feed the verdict. Alien bars are laid on the real calendar; each alien series is shorter or longer than the real one '
         '(bars column).')

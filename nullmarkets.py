@@ -17,6 +17,9 @@ Checks (check(strat, real_df, ...)):
                 positive result is rerun on fresh seeds of the same null before it counts.
   5 delay test  (if supported) the same null series entering one bar later
   6 profile     (information) R on the persistence dial H 0.3..0.7, and real data vs shuffled real days
+detection_curve(strat, real_df): how weak a planted lookahead the null test still catches for this strategy and data length
+(strength = share of trades that know the next bar; strength 0 = the false-alarm rate). A CLEAN verdict rules out leaks
+down to that strength, not smaller ones.
 Verdict: BUG (truncation/fills) | TESTER INVALID (negative control failed) | INCONCLUSIVE (no power, or a result that did
 not repeat) | BUG SUSPECTED (profit on pure chance, twice) | CLEAN. CLEAN means honest code, not an edge.
 
@@ -163,6 +166,37 @@ def oracle(df, trades, bars=1):
     own close equals the fill and would drop every trade). bars > 1 for slow pipelines on fine bars: a strategy holding
     ~14 h on 1m bars can't show a one-minute peek with any feasible trade count; `bars` = its decision timeframe."""
     c = df.close.values; return [t for t in trades if t[2] * (c[min(t[0] + bars, len(c) - 1)] - t[3]) > 0]
+
+
+
+def leak(df, trades, frac, rng, bars=1):
+    """Planted lookahead at strength `frac`: each trade knows, with probability frac, whether the close `bars` bars after
+    entry is in its favour, and is dropped when it is not. frac 1 = oracle(); frac 0 = no leak."""
+    c = df.close.values; n = len(c)
+    return [t for t in trades if not (rng.random() < frac and t[2] * (c[min(t[0] + bars, n - 1)] - t[3]) <= 0)]
+
+
+def detection_curve(strat, real, strengths=(1.0, 0.3, 0.1, 0.03, 0.0), reps=5, seeds=20, alpha=0.01, n_tests=1, bars=1,
+                    log=print):
+    """How weak a planted lookahead the null test still catches, for THIS strategy and data length. Each of `reps`
+    independent sets of `seeds` fresh random walks is scored at every strength (the strategy runs once per walk; the
+    leak is applied to its trades). detected = one-sided p < alpha / n_tests on the per-series mean R, as in check().
+    Strength 0 is the false-alarm rate. Returns a DataFrame: strength, detected (share of sets), R_lift (mean R gained)."""
+    A = alpha / n_tests; hit = {f: [] for f in strengths}; lift = {f: [] for f in strengths}
+    for k in range(reps):
+        runs = [(df, strat(df)) for df in (synth(real, 0.5, 20000 + k * seeds + j) for j in range(seeds))]
+        base = np.array([rvals(df, tr).mean() if len(tr) else np.nan for df, tr in runs])
+        for f in strengths:
+            rng = np.random.default_rng(90000 + 1000 * k + int(round(f * 1000)))
+            m = np.array([np.mean(r) if len(r := rvals(df, leak(df, tr, f, rng, bars))) else np.nan for df, tr in runs])
+            hit[f].append(_p_pos(m) < A); lift[f].append(np.nanmean(m - base))
+    t = pd.DataFrame({'strength': list(strengths), 'detected': [np.mean(hit[f]) for f in strengths],
+                      'R_lift': [np.nanmean(lift[f]) for f in strengths]})
+    caught = t[(t.strength > 0) & (t.detected >= 0.8)].strength; t.attrs['limit'] = caught.min() if len(caught) else np.nan
+    log(f'detection curve ({reps} sets x {seeds} random walks, alpha {A:.4f}; strength = share of trades that know the next '
+        f'{bars} bar(s)): ' + ' | '.join(f'{r.strength:g}: {r.detected:.0%} (+{r.R_lift:.3f} R)' for r in t.itertuples())
+        + f' -> caught in >= 80% of sets down to strength {t.attrs["limit"]:g}')
+    return t
 
 
 # ------------------------------------------------------------------------------------------------------------ checks

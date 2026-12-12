@@ -10,6 +10,7 @@ ONE trait and hold the rest; the builder must never invent readings.
   cycle      cycle=0 is the plain walk; the log-price difference is exactly the sine; measured periodicity rises, at the period
   null 2     shuffle_slots keeps each clock slot's real returns, removes drift (no false alarm on a drifting market),
              and a planted lookahead still earns on it
+  curve      graded planted lookahead: full leak always caught, none at strength 0, detection falls with strength
   builder    highs/lows = actual extreme readings; too few readings per candle refused (no interpolation); gaps dropped;
              price = level (not cumulative changes), positive, per-bar std = the reference market's
 usage: python dials_selftest.py"""
@@ -162,5 +163,14 @@ peeky = lambda df, delay=0: [(i + 1 + delay, i + 2 + delay, int(np.sign(df.close
 r = N.check(peeky, dr, 'planted lookahead', log=lambda x: None)   # direction from the NEXT bar's close: a one-bar peek
 expect('second null: a planted lookahead earns on the shuffled real bars (p < 0.001)', r['null_shuffled'][1] < 1e-3,
        f"{r['null_shuffled'][0]:+.3f} R (p {r['null_shuffled'][1]:.1e})")
+
+# ---------------------------------------------------------------- detection curve (graded planted lookahead)
+alt = lambda df, delay=0: [(i + 1 + delay, i + 3 + delay, 1 if (i // 5) % 2 else -1, df.open.values[i + 1 + delay],
+                            df.open.values[i + 3 + delay]) for i in range(50, len(df) - 4 - delay, 4)]   # honest, no edge
+cv = N.detection_curve(alt, N.synth(A.tmpl(3000, '1h'), 0.5, 4, sig=0.004), reps=4, log=lambda x: None).set_index('strength')
+expect('detection curve: full leak always caught, no false alarms at strength 0, detection and R lift fall with strength',
+       cv.detected[1.0] == 1 and cv.detected[0.0] == 0
+       and (cv.sort_index().detected.diff().dropna() >= 0).all() and (cv.sort_index().R_lift.diff().dropna() > 0).all()
+       and cv.attrs['limit'] < 1, ' | '.join(f'{f:g}: {r.detected:.0%}' for f, r in cv.iterrows()))
 
 print('\nDIALS SELFTEST', 'PASSED' if ok else 'FAILED'); raise SystemExit(0 if ok else 1)
