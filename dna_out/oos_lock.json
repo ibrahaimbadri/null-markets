@@ -1,0 +1,204 @@
+{
+ "code_sha256": {
+  "aliens.py": "bef70ef1f806991586beb8d9215ca04a4c0f6773effae9d0d6ece763bfbf94b1",
+  "dna.py": "f7869dd0f98eedc70c0553cfc182023f051c1fa31dac1f8f3f11d764de3655fd",
+  "nullmarkets.py": "03293a745b6c34964db37e0779a6f51827fde54d0800d166d3cee35b7201b677",
+  "oos.py": "d69893c96ea69903ef11afc8c048514da9579500509ac7327677c35f817e01a6",
+  "strategies.py": "8f7fa87ee79c6aa0fc7af99039b2c3035c446f6d8eb755f960a91767f0e6c56f",
+  "testcases.py": "5912d30b6e0bfd2eb6f50c9bf279631d4d434f896941e5f187b26afcabba24cc",
+  "validate_real.py": "bab6faefb32ad144e734c9fc12b97e5687af1886d0b1be1fe9c2e5d146d722f9"
+ },
+ "locked_on": "2026-12-12",
+ "rule": "Each prediction: Spearman rho of window trait vs window metric; Match = same sign as predicted and p < 0.05, Mismatch = opposite sign and p < 0.05, Weak otherwise. Headline: one-sided binomial sign test of same-sign vs opposite-sign results over all non-zero predictions (p < 0.05 = the profile predicts out of sample). Gross of costs, compounded, as in the profile. A strategy is scored only after its end date plus 7 days.",
+ "strategies": {
+  "donchian": {
+   "end": "2029-12-31",
+   "market": "BTCUSDT 4h from 1h (Binance archive)",
+   "predictions": [
+    {
+     "metric": "sharpe",
+     "sign": 1,
+     "source": "trend persistence",
+     "trait": "hurst"
+    },
+    {
+     "metric": "maxdd",
+     "sign": -1,
+     "source": "trend persistence",
+     "trait": "hurst"
+    },
+    {
+     "metric": "sharpe",
+     "sign": 0,
+     "source": "neutral",
+     "trait": "volclust"
+    },
+    {
+     "metric": "maxdd",
+     "sign": 0,
+     "source": "neutral",
+     "trait": "volclust"
+    },
+    {
+     "metric": "sharpe",
+     "sign": 0,
+     "source": "neutral",
+     "trait": "kurtosis"
+    },
+    {
+     "metric": "maxdd",
+     "sign": 0,
+     "source": "neutral",
+     "trait": "kurtosis"
+    }
+   ],
+   "profile_sha256": "a1dbce4b3d8a68c3b71e8c02e6a7dd4fabd610a81a727ae44f21c9f6e466ef55",
+   "start": "2027-01-01",
+   "title": "Donchian 20/10 + EMA200, long only (port)",
+   "window": 500
+  },
+  "emacross": {
+   "end": "2027-12-31",
+   "market": "BTCUSDT 15m (Binance archive)",
+   "predictions": [
+    {
+     "metric": "sharpe",
+     "sign": 1,
+     "source": "mean reversion",
+     "trait": "hurst"
+    },
+    {
+     "metric": "maxdd",
+     "sign": -1,
+     "source": "trend persistence",
+     "trait": "hurst"
+    },
+    {
+     "metric": "sharpe",
+     "sign": 0,
+     "source": "neutral",
+     "trait": "volclust"
+    },
+    {
+     "metric": "maxdd",
+     "sign": 0,
+     "source": "neutral",
+     "trait": "volclust"
+    },
+    {
+     "metric": "sharpe",
+     "sign": 0,
+     "source": "neutral",
+     "trait": "kurtosis"
+    },
+    {
+     "metric": "maxdd",
+     "sign": 0,
+     "source": "neutral",
+     "trait": "kurtosis"
+    }
+   ],
+   "profile_sha256": "48561af90fc6bcbbcc8b9f26b1a1a4b2b942a5105c617e6abcdaed96532226ea",
+   "start": "2027-01-01",
+   "title": "EMACross 13/26 + MACD + volume (port)",
+   "window": 500
+  },
+  "ma": {
+   "end": "2027-12-31",
+   "market": "BTCUSDT 15m (Binance archive)",
+   "predictions": [
+    {
+     "metric": "sharpe",
+     "sign": 1,
+     "source": "trend persistence",
+     "trait": "hurst"
+    },
+    {
+     "metric": "maxdd",
+     "sign": -1,
+     "source": "mean reversion",
+     "trait": "hurst"
+    },
+    {
+     "metric": "sharpe",
+     "sign": 0,
+     "source": "neutral",
+     "trait": "volclust"
+    },
+    {
+     "metric": "maxdd",
+     "sign": 0,
+     "source": "neutral",
+     "trait": "volclust"
+    },
+    {
+     "metric": "sharpe",
+     "sign": 0,
+     "source": "neutral",
+     "trait": "kurtosis"
+    },
+    {
+     "metric": "maxdd",
+     "sign": 0,
+     "source": "neutral",
+     "trait": "kurtosis"
+    }
+   ],
+   "profile_sha256": "ae74b89b860afa3b6acc2c28076a0475da64c2ac9089774fc282c3a87b57d765",
+   "start": "2027-01-01",
+   "title": "MA crossover 20/80, next-open fills (testcases.ma)",
+   "window": 500
+  },
+  "rsi2": {
+   "end": "2029-12-31",
+   "market": "daily SPY, GLD, TLT, EURUSD=X, BTC-USD (Yahoo), windows pooled",
+   "predictions": [
+    {
+     "metric": "sharpe",
+     "sign": -1,
+     "source": "trend persistence",
+     "trait": "hurst"
+    },
+    {
+     "metric": "maxdd",
+     "sign": 1,
+     "source": "trend persistence",
+     "trait": "hurst"
+    },
+    {
+     "metric": "sharpe",
+     "sign": 0,
+     "source": "neutral",
+     "trait": "volclust"
+    },
+    {
+     "metric": "maxdd",
+     "sign": 0,
+     "source": "neutral",
+     "trait": "volclust"
+    },
+    {
+     "metric": "sharpe",
+     "sign": 0,
+     "source": "neutral",
+     "trait": "kurtosis"
+    },
+    {
+     "metric": "maxdd",
+     "sign": 0,
+     "source": "neutral",
+     "trait": "kurtosis"
+    }
+   ],
+   "profile_sha256": "8bdecd7a70eda854021dc89a0a47a6faadc3e1dffa999e03ea9e7519a5a3167d",
+   "start": "2027-01-01",
+   "title": "RSI2 pullback (port)",
+   "window": 250
+  }
+ },
+ "traits": {
+  "hurst": "Hurst",
+  "kurtosis": "excess kurtosis (tails)",
+  "volclust": "ac1|r| (vol clustering)"
+ }
+}

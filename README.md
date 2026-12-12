@@ -322,6 +322,31 @@ Both tests run the same two checks:
 
 </details>
 
+## Locked out-of-sample test (`oos.py`)
+Layer 4's real data already existed when its predictions were made. `oos.py` closes that gap. On **2026-12-12** it
+locked what each built-in strategy's profile predicts, in [dna_out/oos_lock.json](dna_out/oos_lock.json)
+(SHA-256 `960b8c0ec675a8c64ea22d46ea06f296b985222c57879bc8aab05adb8935b8c2`), before any of the data it will be scored on
+exists:
+
+| strategy | market | scored windows | scoreable from |
+|---|---|---|---|
+| MA 20/80, EMACross | BTCUSDT 15m (Binance archive) | 500 bars, from 2027-01-01 to 2027-12-31 | 2028-01-07 |
+| Donchian | BTCUSDT 4h | 500 bars, from 2027-01-01 to 2029-12-31 | 2030-01-07 |
+| RSI2 | daily SPY, GLD, TLT, EURUSD, BTC (pooled) | 250 bars, from 2027-01-01 to 2029-12-31 | 2030-01-07 |
+
+- **What's predicted:** the sign of the rank correlation between a window's Hurst exponent and its Sharpe (and max
+  drawdown). Trend followers should do better in higher-Hurst windows, RSI2 worse. That makes 8 non-zero predictions.
+  Volatility clustering and crash gaps were within noise for every strategy, so they predict nothing. The trend-length
+  traits aren't predicted, because no per-window estimator for them has been validated yet.
+- **The pass rule was fixed before scoring:** a one-sided sign test over all 8 predictions, so at least 7 of 8 in the
+  predicted direction. Each prediction is also scored Match / Mismatch (p < 0.05) or Weak, as in Layer 4.
+- **Commands:** `python oos.py verify` checks the lock's hash and whether the scoring code has changed since (if so,
+  score with the commit that holds the lock). `python oos.py score` refuses a strategy until its period has ended;
+  `--interim` scores what exists so far, labelled INTERIM, not the test.
+- **Self-test:** `python oos_selftest.py` scores past BTC data, checks that flipping every predicted sign flips every
+  verdict, and confirms that a lock is written once, that any edit to it changes its hash, and that nothing is scored
+  early.
+
 ## Limits (read before quoting a result)
 - **A pass rules out only large leaks.** On the four built-in strategies, a full one-bar look-ahead is caught every
   time, but a leak on 30% of trades is caught in 80% of seed sets for Donchian and in 0–40% for the other three. Leaks
@@ -418,8 +443,9 @@ In order. Finished items stay on the list, struck out, with where to find them.
    volatility clustering × trend interaction from item 7.~~ **Done:** trend-length dials (short ~5 bars, long ~100
    bars) and an up-gap dial, in every profile, fingerprint and report. Holding-time sensitivity is left: trend length
    covers most of what it would show.
-6. **A truly out-of-sample test.** Lock the profile's predictions now, with a date, and score them on market data
-   that doesn't exist yet. Layer 4's halves were already in the data when the predictions were made.
+6. ~~**A truly out-of-sample test.** Lock the profile's predictions now, with a date, and score them on market data
+   that doesn't exist yet. Layer 4's halves were already in the data when the predictions were made.~~ **Locked
+   2026-12-12:** `oos.py`, [dna_out/oos_lock.json](dna_out/oos_lock.json). First score in January 2028.
 7. **Interaction experiments.** Combine dials (`synth()` already accepts several at once), starting with volatility
    clustering × the others. The real-data check found that volatility clustering varies across real windows while
    Hurst barely does.
